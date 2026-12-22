@@ -1,7 +1,7 @@
 import type { Line } from './data.ts';
 import type { Z } from './nec-output.ts';
 import { C, FT, db } from './units.ts';
-export type LineResult = { zIn: Z; lossDb: number; matchedLossDb: number; swrLoad: number };
+export type LineResult = { zIn: Z; lossDb: number; matchedLossDb: number; swrLoad: number; /** Highest RMS voltage anywhere on the line, with 1 W going into it. */ volts1W: number };
 export const matchedLoss = (l: Line, f: number, feet: number) => ((l.k1 * Math.sqrt(f) + l.k2 * f) * feet) / 100;
 export function swr(z: Z, z0 = 50): number {
   const g = Math.hypot(z.r - z0, z.x) / Math.hypot(z.r + z0, z.x);
@@ -22,5 +22,8 @@ export function feedline(load: Z, l: Line, f: number, feet: number): LineResult 
   const g = root(mul(series, shunt)), zc = root(div(series, shunt)), a = g.r * m, b = g.x * m;
   const ch = { r: Math.cosh(a) * Math.cos(b), x: Math.sinh(a) * Math.sin(b) }, sh = { r: Math.sinh(a) * Math.cos(b), x: Math.cosh(a) * Math.sin(b) };
   const volts = add(mul(load, ch), mul(zc, sh)), amps = add(ch, div(mul(load, sh), zc)), zIn = div(volts, amps); // load current = 1 A
-  return { zIn, lossDb: db((volts.r * amps.r + volts.x * amps.x) / load.r), matchedLossDb: matchedLoss(l, f, feet), swrLoad: swr(load, l.z0) };
+  // Walk the line for its highest voltage. Steps are under 1/100 of a wavelength, so a peak is missed by less than 0.1%.
+  let peak = 0; const steps = Math.max(8, Math.ceil(b / 0.06)), watts = volts.r * amps.r + volts.x * amps.x;
+  for (let n = 0; n <= steps; n++) { const p = (a * n) / steps, q = (b * n) / steps, c = { r: Math.cosh(p) * Math.cos(q), x: Math.sinh(p) * Math.sin(q) }, s = { r: Math.sinh(p) * Math.cos(q), x: Math.cosh(p) * Math.sin(q) }, u = add(mul(load, c), mul(zc, s)); peak = Math.max(peak, Math.hypot(u.r, u.x)); }
+  return { zIn, volts1W: peak / Math.sqrt(watts), lossDb: db((volts.r * amps.r + volts.x * amps.x) / load.r), matchedLossDb: matchedLoss(l, f, feet), swrLoad: swr(load, l.z0) };
 }

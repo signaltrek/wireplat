@@ -18,14 +18,15 @@ test('off-centre feed: leg lengths follow the split and the total is kept', () =
   const leg = (az: number): M.Leg => ({ az, droop: 20, bendAt: null, bend: null }), m = M.bentDipole({ f: 7.1, length: 20.6, split: 0.2, apex: 12, legs: [leg(0), leg(140)] });
   near(total(m), 20.6, 1e-9); const s = M.segLen(m.wires[0]) / 2; near(M.segLen(m.wires[1]) * m.wires[1].segs + s, 0.2 * 20.6, 1e-9); near(M.segLen(m.wires[2]) * m.wires[2].segs + s, 0.8 * 20.6, 1e-9);
 });
-test('an ideal balun divides impedance and loses nothing', () => { const r = chain({ r: 200, x: 40 }, 14, [{ ratio: 4 }]); assert.deepEqual(r, { lossDb: 0, zIn: { r: 50, x: 10 }, parts: [] }); });
+test('an ideal balun divides impedance and loses nothing', () => { const r = chain({ r: 200, x: 40 }, 14, [{ ratio: 4 }]); assert.deepEqual(r, { lossDb: 0, zIn: { r: 50, x: 10 }, parts: [], volts: [] }); });
 test('feedline loss equals the heat added up piece by piece, at any mismatch', () => {
   let seed = 5; const U = (a: number, b: number) => a + (b - a) * ((seed = (seed * 48271) % 2147483647) / 2147483647), all = Object.values(LINES).filter(l => !l.id.endsWith('wet'));
   for (let t = 0; t < 60; t++) {
     const l = all[Math.floor(U(0, all.length))], z = { r: 10 ** U(0.7, 3.8), x: U(-2500, 2500) }, f = U(3.5, 29), feet = U(3, 150), N = 3000, dx = (feet * FT) / N, u = Math.LN10 / 20 / 100 / FT, w = 2e6 * Math.PI * f, v = 299792458 * l.vf, R = 2 * l.k1 * Math.sqrt(f) * u * l.z0, G = (2 * l.k2 * f * u) / l.z0, X = (w * l.z0) / v, B = w / (l.z0 * v);
-    let ir = 1, ix = 0, vr = z.r, vx = z.x, heat = 0;
-    for (let n = 0; n < N; n++) { const h = dx / 2, mr = vr + (ir * R - ix * X) * h, mx = vx + (ir * X + ix * R) * h, jr = ir + (vr * G - vx * B) * h, jx = ix + (vr * B + vx * G) * h; heat += ((jr * jr + jx * jx) * R + (mr * mr + mx * mx) * G) * dx; vr += (jr * R - jx * X) * dx; vx += (jr * X + jx * R) * dx; ir += (mr * G - mx * B) * dx; ix += (mr * B + mx * G) * dx; }
+    let ir = 1, ix = 0, vr = z.r, vx = z.x, heat = 0, top = Math.hypot(vr, vx);
+    for (let n = 0; n < N; n++) { const h = dx / 2, mr = vr + (ir * R - ix * X) * h, mx = vx + (ir * X + ix * R) * h, jr = ir + (vr * G - vx * B) * h, jx = ix + (vr * B + vx * G) * h; heat += ((jr * jr + jx * jx) * R + (mr * mr + mx * mx) * G) * dx; vr += (jr * R - jx * X) * dx; vx += (jr * X + jx * R) * dx; ir += (mr * G - mx * B) * dx; ix += (mr * B + mx * G) * dx; top = Math.max(top, Math.hypot(vr, vx)); }
     near(feedline(z, l, f, feet).lossDb, 10 * Math.log10((z.r + heat) / z.r), 0.001, l.id);
+    near(feedline(z, l, f, feet).volts1W, top / Math.sqrt(z.r + heat), 0.002 * top / Math.sqrt(z.r + heat), l.id);
   }
 });
 test('feedline: loss can be below the matched figure on a short line, as AC6LA shows for an 80 m dipole on RG-8X', () => {

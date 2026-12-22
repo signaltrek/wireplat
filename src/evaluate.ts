@@ -9,11 +9,13 @@ export type Section = LineRun | { ratio: number };
 export const isRun = (s: Section): s is LineRun => 'line' in s;
 export type Solve = (deck: string) => Promise<NecResult>;
 export type Evaluation = { status: 'pass' | 'sensitive' | 'fail'; checks: G.Check[]; z?: Z; peak?: number; average?: number; best?: number; lossDb?: number; zAtStation?: Z; net?: number; result?: NecResult };
-/** Antenna end first. parts is the loss in each length of line, in order. */
+/** Antenna end first. parts is the loss in each length of line, in order; volts the highest RMS voltage on each, with 1 W leaving the radio end. */
 export function chain(z: Z, f: number, sections: Section[]) {
-  let lossDb = 0, zIn = z; const parts: number[] = [];
-  for (const s of sections) { if (!isRun(s)) { zIn = { r: zIn.r / s.ratio, x: zIn.x / s.ratio }; continue; } const r = feedline(zIn, s.line, f, s.feet); lossDb += r.lossDb; parts.push(r.lossDb); zIn = r.zIn; }
-  return { lossDb, zIn, parts };
+  let lossDb = 0, zIn = z; const parts: number[] = [], raw: number[] = [];
+  for (const s of sections) { if (!isRun(s)) { zIn = { r: zIn.r / s.ratio, x: zIn.x / s.ratio }; continue; } const r = feedline(zIn, s.line, f, s.feet); lossDb += r.lossDb; parts.push(r.lossDb); raw.push(r.volts1W); zIn = r.zIn; }
+  // Each line gets what is left after the lines between it and the radio.
+  const volts = raw.map((v, k) => v * 10 ** (-parts.slice(k + 1).reduce((t, x) => t + x, 0) / 20));
+  return { lossDb, zIn, parts, volts };
 }
 /** Full check of one antenna on one frequency. Values are returned only when every gate passes. */
 export async function evaluate(make: (density: number) => M.Model, f: number, ground: Ground, sections: Section[], solve: Solve): Promise<Evaluation> {

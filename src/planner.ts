@@ -3,7 +3,7 @@ import * as M from './model.ts'; import * as G from './gates.ts'; import { evalu
 import { generate, buildModel, groundOf, mineCandidate, fallsOn, penned, lineDist, POWER_GAP, type Candidate, type Input, type Rejection, type Weights, type Move } from './candidates.ts';
 export type Match = 'direct' | 'tuner' | 'hard' | 'no';
 export type BandResult = {
-  band: Band; covered: boolean; match: Match; z: Z; zStation: Z; swr: number; lossDb: number; /** Loss in each length of line, antenna end first. */ parts: number[];
+  band: Band; covered: boolean; match: Match; z: Z; zStation: Z; swr: number; lossDb: number; /** Loss in each length of line, antenna end first. */ parts: number[]; /** Highest RMS voltage on each, for 1 W. */ volts: number[];
   low: number; high: number; best: number; bestBearing: number; toward: number | null; peak: number; peakElevation: number;
   /** The gain measure used for ranking, after line loss, in dBi. */
   net: number; status?: 'pass' | 'sensitive' | 'fail'; checks?: G.Check[]; range?: [number, number]; sweep?: { f: number; swr: number }[]; pattern?: GainPoint[]; deck?: string;
@@ -37,7 +37,7 @@ export function matchOf(s: number, loss: number, tuner: Input['tuner'], z: Z): M
 }
 function judge(c: Candidate, i: Input, b: Band, r: NecResult): BandResult {
   const z = r.points[0].z, m = measures(r, i.bearing), s = chain(z, b.f, c.sections), v = swr(s.zIn), match = matchOf(v, s.lossDb, c.needsWideTuner ? 'wide' : i.tuner, s.zIn);
-  return { band: b, covered: match !== 'no', match, z, zStation: s.zIn, swr: v, lossDb: s.lossDb, parts: s.parts, ...m, net: goalGain(m, i) - s.lossDb };
+  return { band: b, covered: match !== 'no', match, z, zStation: s.zIn, swr: v, lossDb: s.lossDb, parts: s.parts, volts: s.volts, ...m, net: goalGain(m, i) - s.lossDb };
 }
 export type Progress = (p: { stage: string; done: number; total: number }) => void;
 export class Cancelled extends Error {}
@@ -153,6 +153,13 @@ function choose(list: Assessed[], i: Input, w: Weights) {
 export const versus = (a: Assessed, mine: Assessed | null, id: string) => { const x = on(a, id), y = mine && on(mine, id); return x && y ? x.net - y.net : null; };
 const on = (a: Assessed, id: string) => a.bands.find(r => r.band.id === id && r.covered);
 const list = (x: string[]) => (x.length < 2 ? x.join('') : `${x.slice(0, -1).join(', ')} and ${x.at(-1)}`);
+/** Coax that would see more voltage than its rating at the power being run. One line per length of coax, for its worst band. */
+export function voltWarnings(a: Assessed, watts: number): string[] {
+  return a.c.sections.filter(isRun).flatMap((q, k) => {
+    const worst = a.bands.filter(r => r.status !== 'fail').sort((x, y) => y.volts[k] - x.volts[k])[0]; if (!worst || !q.line.volts) return []; const v = worst.volts[k] * Math.sqrt(watts); if (v <= q.line.volts) return [];
+    return [`Too much voltage for the coax: at ${Math.round(watts)} W, the ${q.line.label} would see about ${Number(v.toPrecision(2))} V RMS on ${worst.band.label}. ${q.line.voltsFor} is rated for about ${q.line.volts} V. Run ladder line instead, use coax with a higher rating, or keep to ${Math.floor((q.line.volts / worst.volts[k]) ** 2)} W there.`];
+  });
+}
 /** Why a band does not count, in one clause. */
 export function notCounted(r: BandResult) {
   if (r.status === 'fail') return 'the model failed its accuracy checks'; if (r.lossDb > LIMITS.maxLossDb) return `the feedline would lose ${r.lossDb.toFixed(1)} dB, more than half the power`;

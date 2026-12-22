@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { SCENARIOS } from '../src/scenarios.ts'; import { Planner, Cancelled, matchOf, measures } from '../src/planner.ts'; import { versus } from '../src/planner.ts'; import { generate, layout, mineCandidate, mineIssues, lineDist, ROOF_GAP, type Input, type Obstacle, type Mine } from '../src/candidates.ts'; import { solve } from '../src/solver-node.ts'; import * as M from '../src/model.ts'; import { GROUNDS } from '../src/data.ts'; import { elevationView, sides, yard } from '../web/draw.ts'; import { BANDS } from '../src/bands.ts';
+import { SCENARIOS } from '../src/scenarios.ts'; import { Planner, Cancelled, matchOf, measures } from '../src/planner.ts'; import { versus, voltWarnings } from '../src/planner.ts'; import { area, edgeDist, heart, inPoly, outline, resize, settle, tangled, type Corner } from '../src/shape.ts'; import { generate, layout, mineCandidate, mineIssues, lineDist, ROOF_GAP, type Input, type Obstacle, type Mine } from '../src/candidates.ts'; import { solve } from '../src/solver-node.ts'; import * as M from '../src/model.ts'; import { GROUNDS } from '../src/data.ts'; import { elevationView, sides, yard } from '../web/draw.ts'; import { BANDS } from '../src/bands.ts';
 const sc = (id: string) => structuredClone(SCENARIOS.find(s => s.id === id)!.input);
 let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, r = (a: number, b: number) => a + (b - a) * rnd();
 test('300 random lots: every candidate stays on the lot, off the roof, under the limit and above the clearance', () => {
@@ -19,6 +19,37 @@ test('300 random lots: every candidate stays on the lot, off the roof, under the
       const j = { ...i, canBuy: true, points: i.points.map(q => (q === p ? { ...q, x: m.x, y: m.y } : q)) }, names = generate(j).candidates.map(c => c.name); assert.ok(m.unlocks.some(u => names.some(q => q.startsWith(u.replace(/vertical .*/, '')))), `moving did not help: ${m.unlocks}`); }
   }
   assert.ok(n > 500 && bent > 30 && over > 30 && moves > 30, `${n} ${bent} ${over} ${moves}`); assert.deepEqual([...kinds].sort(), ['dipole', 'doublet', 'ocf', 'sloper', 'vee', 'vertical']);
+});
+test('irregular lots and L-shaped houses: every wire stays inside the lines and off the roof', () => {
+  // Rules written separately from the planner: cross every wire with every side.
+  const cut = (a: Corner, b: Corner, c: Corner, d: Corner) => { const o = (p: Corner, q: Corner, r: Corner) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };
+  const odd = (s: Corner[], x: number, y: number) => { let n = 0; for (let k = 0; k < s.length; k++) if (cut([x, y], [x + 5000, y + 13.7], s[k], s[(k + 1) % s.length])) n++; return n % 2 === 1; };
+  let seen = 0, over = 0, tried = 0;
+  for (let t = 0; t < 160; t++) {
+    const w = r(80, 200), d = r(90, 220), lot: Corner[] = t % 2 ? [[0, r(0, d * 0.25)], [w, 0], [w * r(0.75, 1), d], [w * r(0, 0.25), d * r(0.8, 1)]] : [[0, 0], [w, 0], [w, d * r(0.4, 0.6)], [w * r(0.4, 0.6), 0], [0, d]]; if (t % 2 === 0) { lot[3][1] = lot[2][1]; lot.splice(4, 0, [lot[3][0], d]); }
+    const b = settle({ x: 0, y: 0, w, d, shape: lot }), hw = r(25, 45), hd = r(25, 40), house = { x: r(5, w * 0.4), y: r(5, d * 0.4), w: hw, d: hd, h: r(14, 26), shape: [[0, 0], [hw, 0], [hw, hd * 0.5], [hw * 0.5, hd * 0.5], [hw * 0.5, hd], [0, hd]] as Corner[] };
+    const pt = (name: string) => { for (;;) { const x = r(3, b.w - 3), y = r(3, b.d - 3); if (odd(b.shape!, x, y) && edgeDist(b.shape!, x, y) > 3) return { name, x, y, h: r(24, 50) }; } };
+    const i: Input = { ...sc('e'), yard: { w: b.w, d: b.d, shape: b.shape }, house, points: [pt('A'), pt('B')], heightLimit: 60, bands: ['40', '20'], mainBand: '20' }, g = generate(i), roof = outline(house); tried += g.candidates.length + g.rejected.length;
+    for (const c of g.candidates) for (const q of layout(c)) { seen++; const A: Corner = [q.a.x, q.a.y], B: Corner = [q.b.x, q.b.y];
+      b.shape!.forEach((s, k) => assert.ok(!cut(A, B, s, b.shape![(k + 1) % b.shape!.length]), `${c.name} crosses a lot line`)); assert.ok(odd(b.shape!, ...B), `${c.name} ends outside the lot`);
+      for (let f = 0.02; f < 1; f += 0.04) { const x = A[0] + f * (B[0] - A[0]), y = A[1] + f * (B[1] - A[1]), z = q.a.z + f * (q.b.z - q.a.z); if (!odd(roof, x, y)) continue; over++; const near = [c.at, c.second].filter(p => p && Math.hypot(p.x - x, p.y - y) < 9).map(p => p!.h - 2); assert.ok(z >= (near.length ? Math.min(house.h, ...near) - 0.3 : house.h + ROOF_GAP - 0.5), `${c.name} hits the roof`); } }
+    for (const m of g.moves) assert.ok(odd(b.shape!, m.x, m.y), 'a suggested move stays on the lot');
+  }
+  assert.ok(seen > 1500 && over > 300, `${seen} ${over} ${tried}`);
+});
+test('a rectangle drawn as four corners gives the same answer as a plain rectangle', () => {
+  const i = sc('e'), h = i.house!, box = (w: number, d: number): Corner[] => [[0, 0], [w, 0], [w, d], [0, d]], j: Input = { ...i, yard: { ...i.yard, shape: box(i.yard.w, i.yard.d) }, house: { ...h, shape: box(h.w, h.d) } };
+  assert.deepEqual(generate(j).candidates.map(c => [c.name, c.legs]), generate(i).candidates.map(c => [c.name, c.legs])); assert.deepEqual(generate(j).rejected, generate(i).rejected);
+});
+test('shape helpers: area, crossed lines, settling and scaling', () => {
+  const ell: Corner[] = [[0, 0], [10, 0], [10, 4], [4, 4], [4, 10], [0, 10]]; assert.equal(area(ell), 64); assert.ok(!tangled(ell)); assert.ok(tangled([[0, 0], [10, 10], [10, 0], [0, 10]]));
+  const b = settle({ x: 5, y: 5, w: 10, d: 10, shape: [[-2, 1], [10, 0], [10, 10], [0, 12]] as Corner[] }); assert.deepEqual([b.x, b.y, b.w, b.d, b.shape![0]], [3, 5, 12, 12, [0, 1]]); assert.deepEqual(outline(b)[1], [15, 5]);
+  resize(b, 24, 6); assert.deepEqual(b.shape![1], [24, 0]); assert.equal(b.shape![3][1], 6); assert.ok(inPoly(ell, ...heart(ell)));
+});
+test('coax after ladder line can be chosen, and too much voltage on it is pointed out', async () => {
+  const run = async (coax: string, watts: number, tail = 10) => { const i: Input = { ...sc('e'), tail, coax, watts, mine: { length: 44, split: 0.5, x: 25, y: 80, h: 40, az: [190, 40], end: [27, 14], line: 'w551', lineFt: 50, tail, coax } }; return (await new Planner(solve).run(i)).mine!; };
+  const a = await run('rg8x', 100), w = voltWarnings(a, 100); assert.equal(w.length, 1); assert.match(w[0], /RG-8X would see about \d+ V RMS on \d+ m\. Belden 9258 is rated for about 300 V/);
+  const cap = Number(w[0].match(/keep to (\d+) W/)![1]); assert.equal(voltWarnings(a, cap).length, 0); assert.equal(voltWarnings(a, cap + 1).length, 1); assert.equal(voltWarnings(await run('rg213', 100), 100).length, 0); assert.equal(voltWarnings(await run('rg8x', 1500, 0), 1500).length, 0, 'no coax, no coax warning');
 });
 const thing = (o: Partial<Obstacle> & Pick<Obstacle, 'kind' | 'x' | 'y'>): Obstacle => ({ name: o.kind, w: 0, d: 0, h: 0, r: 0, x2: 0, y2: 0, ...o });
 test('200 crowded lots: no wire or support breaks the rule for a tree, building, no-wire area or power line', () => {
@@ -53,7 +84,7 @@ test('the obstacle named in a reason really is the one in the way', () => {
 });
 test('an existing antenna identical to a suggestion compares as exactly equal', async () => {
   const i = sc('e'), a = (await new Planner(solve).run(i)).picks.find(p => p.c.kind === 'doublet')!, c = a.c, tip = (k: 0 | 1) => c.apex - (a.length / 2) * Math.sin((c.legs![k].droop * Math.PI) / 180);
-  assert.ok(c.legs!.every(l => l.bend === null)); i.mine = { length: a.length, split: 0.5, x: c.at.x, y: c.at.y, h: c.apex, az: [c.legs![0].az, c.legs![1].az], end: [tip(0), tip(1)], line: 'w551', lineFt: c.lineFt, tail: 0 };
+  assert.ok(c.legs!.every(l => l.bend === null)); i.mine = { length: a.length, split: 0.5, x: c.at.x, y: c.at.y, h: c.apex, az: [c.legs![0].az, c.legs![1].az], end: [tip(0), tip(1)], line: 'w551', lineFt: c.lineFt, tail: 0, coax: 'rg8x' };
   const out = await new Planner(solve).run(i), same = out.picks.find(p => p.c.id === c.id)!; for (const id of i.bands) assert.ok(Math.abs(versus(same, out.mine, id)!) < 0.02, `${id}: ${versus(same, out.mine, id)}`);
   assert.ok(out.notices.some(n => /your 102 ft doublet/i.test(n)));
 });

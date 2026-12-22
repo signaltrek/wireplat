@@ -1,19 +1,20 @@
 /** Geometry only: which antennas fit this lot? Nothing here runs a simulation.
  *  Plan coordinates are feet from the south-west corner, x east and y north. */
-import * as M from './model.ts'; import { band, type Band } from './bands.ts'; import { GROUNDS, LINES, type Ground } from './data.ts'; import { FT, wavelength } from './units.ts'; import { LIMITS } from './gates.ts'; import type { Section } from './evaluate.ts';
+import * as M from './model.ts'; import { band, type Band } from './bands.ts'; import { GROUNDS, LINES, type Ground } from './data.ts'; import { FT, wavelength } from './units.ts'; import { LIMITS } from './gates.ts'; import type { Section } from './evaluate.ts'; import { inPoly, edgeDist, type Corner, type Shaped } from './shape.ts';
 export type Point = { name: string; x: number; y: number; h: number };
-export type House = { x: number; y: number; w: number; d: number; h: number };
+export type House = Shaped & { h: number };
 /** Something on or beside the lot that wires must avoid. Trees use x, y, r and h; buildings x, y, w, d and h;
- *  areas x, y, w and d; power lines run from x, y to x2, y2 and may lie outside the lot. */
-export type Obstacle = { kind: 'tree' | 'building' | 'area' | 'power'; name: string; x: number; y: number; w: number; d: number; h: number; r: number; x2: number; y2: number };
+ *  areas x, y, w and d. Buildings and areas may have a shape; power lines run from x, y to x2, y2 and may lie outside the lot. */
+export type Obstacle = { kind: 'tree' | 'building' | 'area' | 'power'; name: string; h: number; r: number; x2: number; y2: number } & Shaped;
 /** An antenna that is already up: two straight legs from one feedpoint. az in degrees, end heights in feet. */
-export type Mine = { length: number; split: number; x: number; y: number; h: number; az: [number, number]; end: [number, number]; line: string; lineFt: number; tail: number };
+export type Mine = { length: number; split: number; x: number; y: number; h: number; az: [number, number]; end: [number, number]; line: string; lineFt: number; tail: number; coax: string };
 export type Goal = 'dx' | 'regional' | 'general';
 export type Weights = { coverage: number; performance: number; simplicity: number; purchases: number; visibility: number };
 export type Input = {
-  yard: { w: number; d: number }; house: House | null; obstacles: Obstacle[]; mine: Mine | null; points: Point[]; entry: { x: number; y: number }; heightLimit: number;
+  /** shape, if set, holds the lot's corners and fills w by d. */
+  yard: { w: number; d: number; shape?: Corner[] }; house: House | null; obstacles: Obstacle[]; mine: Mine | null; points: Point[]; entry: { x: number; y: number }; heightLimit: number;
   bands: string[]; mainBand: string; goal: Goal; bearing: number | null; ground: string;
-  line: string; lineFt: number | null; tail: number; tuner: 'none' | 'internal' | 'wide'; balun: boolean; wireFt: number | null; canBuy: boolean; clearance: number; weights: Weights;
+  line: string; lineFt: number | null; tail: number; /** Coax used after ladder line, and for coax-fed antennas when the line on hand is ladder. */ coax: string; watts: number; tuner: 'none' | 'internal' | 'wide'; balun: boolean; wireFt: number | null; canBuy: boolean; clearance: number; weights: Weights;
 };
 export type Kind = 'dipole' | 'sloper' | 'vee' | 'ocf' | 'doublet' | 'vertical';
 export type P3 = { x: number; y: number; z: number };
@@ -32,7 +33,7 @@ export type Rejection = { name: string; reason: string };
 /** Shifting one support so that antennas which do not fit now would. */
 export type Move = { support: string; x: number; y: number; feet: number; toward: string; unlocks: string[] };
 export const groundOf = (i: Input): Ground => GROUNDS[i.ground] ?? GROUNDS.average;
-const COAX_DEFAULT = 'rg8x', MARGIN = 2, DOUBLETS = [130, 102, 88, 66, 44, 33];
+const MARGIN = 2, DOUBLETS = [130, 102, 88, 66, 44, 33];
 /** Feet a wire must clear the roof by. */
 export const ROOF_GAP = 4;
 /** Feet a wire must stay from a tree's branches, and from a power line beyond its own height. The second is the
@@ -42,9 +43,12 @@ export const TREE_GAP = 2, POWER_GAP = 10;
 export const OCF = { splits: [0.2, 1 / 3], ratio: 4, bands: ['80', '40', '20'] };
 const rad = (d: number) => (d * Math.PI) / 180;
 export const isLadder = (id: string) => id.startsWith('w55');
-const inside = (i: Input, x: number, y: number) => x >= MARGIN && y >= MARGIN && x <= i.yard.w - MARGIN && y <= i.yard.d - MARGIN;
-type Box = { x: number; y: number; w: number; d: number; h: number };
-const within = (b: Box, x: number, y: number, pad = 1) => x > b.x - pad && y > b.y - pad && x < b.x + b.w + pad && y < b.y + b.d + pad;
+const inside = (i: Input, x: number, y: number) => x >= MARGIN && y >= MARGIN && x <= i.yard.w - MARGIN && y <= i.yard.d - MARGIN && (!i.yard.shape || (inPoly(i.yard.shape, x, y) && edgeDist(i.yard.shape, x, y) >= MARGIN));
+/** On the lot, right up to its lines. */
+export const onLot = (i: Input, x: number, y: number, slack = 0) => x >= -slack && y >= -slack && x <= i.yard.w + slack && y <= i.yard.d + slack && (!i.yard.shape || inPoly(i.yard.shape, x, y) || edgeDist(i.yard.shape, x, y) <= slack + 1e-6);
+const toLine = (i: Input, q: { x: number; y: number }) => (i.yard.shape ? edgeDist(i.yard.shape, q.x, q.y) : Math.min(q.x, q.y, i.yard.w - q.x, i.yard.d - q.y));
+type Box = Shaped & { h: number };
+const within = (b: Box, x: number, y: number, pad = 1) => x > b.x - pad && y > b.y - pad && x < b.x + b.w + pad && y < b.y + b.d + pad && (!b.shape || inPoly(b.shape, x - b.x, y - b.y) || edgeDist(b.shape, x - b.x, y - b.y) < pad);
 /** Is this spot on the house or another building? */
 export const onRoof = (i: Input, x: number, y: number) => (!!i.house && within(i.house, x, y)) || i.obstacles.some(o => o.kind === 'building' && within(o, x, y));
 /** Shortest distance on the plan from a point to a power line. */
@@ -102,7 +106,7 @@ export function fitVee(i: Input, p: Point, lens: [number, number], lowFt: number
     const A = oa[a].l, B = ob[b].l, turn = Math.abs(A.az - B.az), plan = Math.min(turn, 360 - turn); if (plan < 90) continue;
     const da = rad(A.droop), dd = rad(B.droop), angle = (Math.acos(Math.cos(da) * Math.cos(dd) * Math.cos(rad(plan)) + Math.sin(da) * Math.sin(dd)) * 180) / Math.PI; if (angle < 59.9) continue;
     const ea = legAt(A, la, top), eb = legAt(B, lb, top), azimuth = (Math.round((Math.atan2(ea.x - eb.x, ea.y - eb.y) * 180) / Math.PI) + 360) % 180;
-    const cost = oa[a].cost + ob[b].cost + (180 - plan) / 25 + (i.bearing === null ? 0 : off(azimuth, (i.bearing + 90) % 180) / 20) - 0.004 * Math.min(ea.x, ea.y, i.yard.w - ea.x, i.yard.d - ea.y, eb.x, eb.y, i.yard.w - eb.x, i.yard.d - eb.y);
+    const cost = oa[a].cost + ob[b].cost + (180 - plan) / 25 + (i.bearing === null ? 0 : off(azimuth, (i.bearing + 90) % 180) / 20) - 0.004 * Math.min(toLine(i, ea), toLine(i, eb));
     if (cost < bc - 1e-9) { bc = cost; best = { azimuth, angle: Math.round(angle), legs: [A, B] }; }
   }
   return best;
@@ -128,11 +132,11 @@ export function generate(i: Input): { candidates: Candidate[]; rejected: Rejecti
     let lineIds: string[], sections: Section[];
     if (d) {
       const lad = isLadder(i.line) ? i.line : 'w551', tail = isLadder(i.line) ? Math.min(i.tail, lineFt - 5) : 0;
-      lineIds = tail ? [lad, COAX_DEFAULT] : [lad]; sections = [{ line: LINES[lad], feet: lineFt - tail }, ...(tail ? [{ line: LINES[COAX_DEFAULT], feet: tail }] : [])];
+      lineIds = tail ? [lad, i.coax] : [lad]; sections = [{ line: LINES[lad], feet: lineFt - tail }, ...(tail ? [{ line: LINES[i.coax], feet: tail }] : [])];
       if (!isLadder(i.line)) buy.push(`${lineFt} ft of window line`); else if (i.lineFt !== null && i.lineFt < lineFt - tail) buy.push(`${lineFt - tail - i.lineFt} ft more window line`);
       if (i.tuner !== 'wide') buy.push('a wide-range antenna tuner');
     } else {
-      const cx = isLadder(i.line) ? COAX_DEFAULT : i.line; lineIds = [cx]; sections = [...(c.kind === 'ocf' ? [{ ratio: OCF.ratio }] : []), { line: LINES[cx], feet: lineFt }];
+      const cx = isLadder(i.line) ? i.coax : i.line; lineIds = [cx]; sections = [...(c.kind === 'ocf' ? [{ ratio: OCF.ratio }] : []), { line: LINES[cx], feet: lineFt }];
       if (isLadder(i.line)) buy.push(`${lineFt} ft of coax`); else if (i.lineFt !== null && i.lineFt < lineFt) buy.push(`${lineFt - i.lineFt} ft more coax`);
     }
     if (c.kind === 'ocf' && !i.balun) buy.push('a 4:1 balun');
@@ -234,13 +238,13 @@ function findMoves(i: Input, retry: { name: string; fits: (p: Point) => boolean 
 export function mineCandidate(m: Mine): Candidate {
   const lens = [m.length * m.split, m.length * (1 - m.split)], legs = lens.map((l, k): M.Leg => ({ az: m.az[k], droop: (Math.asin(Math.max(-1, Math.min(1, (m.h - m.end[k]) / l))) * 180) / Math.PI, bendAt: null, bend: null })) as [M.Leg, M.Leg], ladder = isLadder(m.line), ocf = m.split !== 0.5;
   return { id: 'mine', kind: ocf ? 'ocf' : ladder ? 'doublet' : 'vee', name: `your ${Math.round(m.length)} ft ${ocf ? 'off-center-fed dipole' : ladder ? 'doublet' : 'dipole'}`, tuned: [], at: { name: 'Feedpoint', x: m.x, y: m.y, h: m.h }, azimuth: m.az[0], angle: 0, legs, split: m.split, radials: 0, base: 0, length: m.length, apex: m.h, feed: { x: m.x, y: m.y, z: m.h },
-    lineFt: m.lineFt + (ladder ? m.tail : 0), sections: [...(ocf ? [{ ratio: OCF.ratio }] : []), { line: LINES[m.line], feet: m.lineFt }, ...(ladder && m.tail ? [{ line: LINES[COAX_DEFAULT], feet: m.tail }] : [])], lineIds: [m.line], needsWideTuner: false, buy: [], wireFt: m.length, supports: 1, effort: 0 };
+    lineFt: m.lineFt + (ladder ? m.tail : 0), sections: [...(ocf ? [{ ratio: OCF.ratio }] : []), { line: LINES[m.line], feet: m.lineFt }, ...(ladder && m.tail ? [{ line: LINES[m.coax], feet: m.tail }] : [])], lineIds: [m.line], needsWideTuner: false, buy: [], wireFt: m.length, supports: 1, effort: 0 };
 }
 /** Signs that the antenna was entered wrongly, or hangs somewhere it should not. */
 export function mineIssues(i: Input): string[] {
   const m = i.mine; if (!m) return []; const c = mineCandidate(m), out = new Set<string>(), from = c.at;
   for (const k of [0, 1] as const) for (let s = 0; s <= legFeet(c, k); s += 1) {
-    const q = alongLeg(c, k, s); if (q.x < 0 || q.y < 0 || q.x > i.yard.w || q.y > i.yard.d) out.add('It runs past the lot line.');
+    const q = alongLeg(c, k, s); if (!onLot(i, q.x, q.y)) out.add('It runs past the lot line.');
     if (i.house && within(i.house, q.x, q.y, 0) && q.z < i.house.h && !(within(i.house, m.x, m.y) && s < 8)) out.add('It passes through the house, so a height or direction is off.');
     for (const o of i.obstacles) if (!obstacleOk(o, q, from)) { if (o.kind === 'power') out.add(`It is close enough to ${o.name} to fall within ${POWER_GAP} ft of it. Treat that as urgent.`); else if (o.kind === 'building' && q.z < o.h) out.add(`It passes through ${o.name}, so a height or direction is off.`); }
   }
