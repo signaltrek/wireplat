@@ -1,4 +1,4 @@
-# Validation, version 0.5.1
+# Validation, version 0.6.0
 
 | Test | Result |
 | --- | --- |
@@ -33,6 +33,16 @@ A separate random search, with its own clearance rules, looked for a way to run 
 The other 399 in 0.4.0 are raised radials with no straight run. The search does not cover those.
 
 Version 0.5.0 added trees, no-wire areas and power lines to this test. Of 503 antennas it called a poor fit on the crowded lots, the search could test 38. It found a way to run 2 of them, both around a tree, so a very tight fit can still be missed.
+
+Version 0.6.0 added irregular lots. On six-sided lots with a house, a tree, a no-wire area and a power line, it rejected 504 antennas. The search could test 79 of them and found a way to run none.
+
+## Irregular lots and houses
+
+A test on 160 lots with angled or L-shaped lines and an L-shaped house crosses every wire with every lot line, and checks every wire over the roof. A lot drawn as four corners gives exactly the same results as a plain rectangle.
+
+## Voltage on the coax
+
+The highest voltage on each line is taken from the same solution as its loss, and matches a piece-by-piece walk along the line within 0.2%. It is an RMS value at the power entered, with a perfectly matched tuner. Coax is flagged when it exceeds the rating of the one named product in `docs/data-sources.md`. Connectors, baluns and tuners have limits of their own, which are not checked.
 
 ## Things to avoid
 

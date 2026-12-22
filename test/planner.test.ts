@@ -127,14 +127,14 @@ test('compass directions: an east-west wire is strongest to the north or south',
 test('side views match the plan: same positions, true heights', () => {
   const g = generate(sc('e')); for (const c of g.candidates) for (const from of ['south', 'east'] as const) { const svg = elevationView(sc('e'), c, c.length, { metric: false }, from); assert.ok(!/NaN|undefined|Infinity/.test(svg), c.name); assert.equal((svg.match(/House /g) ?? []).length, 1); }
   for (const c of [...generate(sc('f')).candidates, mineCandidate(sc('f').mine!)]) for (const from of ['south', 'east'] as const) { const svg = elevationView(sc('f'), c, c.length, { metric: false }, from); assert.ok(!/NaN|undefined|Infinity|width="-/.test(svg), c.name); }
-  assert.ok(!/NaN|undefined|Infinity/.test(yard(sc('f'), { metric: true }, undefined, true).svg));
+  assert.ok(!/NaN|undefined|Infinity/.test(yard(sc('f'), { metric: true }, undefined, true).svg)); for (const sel of ['lot', 'house', 'o0', 'o1', 'p0', null]) assert.ok(!/NaN|undefined|Infinity/.test(yard(sc('g'), { metric: false }, undefined, true, { sel, corner: 1 }).svg), String(sel));
   const ns = g.candidates.find(c => c.name === '20 m dipole, inverted-V')!; assert.deepEqual(sides(ns, ns.length), ['east'], 'a north-south wire is drawn from the east');
 });
 test('a tuner is never assumed to match everything', () => {
   const z = { r: 50, x: 0 }; assert.equal(matchOf(1.5, 1, 'none', z), 'direct'); assert.equal(matchOf(2.5, 1, 'none', z), 'no'); assert.equal(matchOf(2.5, 1, 'internal', z), 'tuner'); assert.equal(matchOf(5, 1, 'internal', z), 'no');
   assert.equal(matchOf(30, 1, 'wide', z), 'hard'); assert.equal(matchOf(500, 1, 'wide', z), 'no'); assert.equal(matchOf(1.2, 6, 'wide', z), 'no', 'low SWR does not excuse a lossy line');
 });
-for (const id of ['a', 'b', 'c', 'd', 'e', 'f']) test(`scenario ${id.toUpperCase()} gives checked, distinct, useful choices`, async () => {
+for (const id of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) test(`scenario ${id.toUpperCase()} gives checked, distinct, useful choices`, async () => {
   const i = sc(id), p = new Planner(solve), out = await p.run(i); assert.ok(out.picks.length >= 3 && out.picks.length <= 5, String(out.picks.length));
   assert.equal(new Set(out.picks.map(a => a.c.name)).size, out.picks.length); assert.ok(out.others.length > 0);
   assert.ok(!JSON.stringify(out).toLowerCase().includes('linked')); for (const a of out.picks) { assert.ok(a.titles.length && a.why.length); for (const b of a.bands.filter(b => b.covered)) { assert.ok(['pass', 'sensitive'].includes(b.status!)); assert.ok(b.lossDb <= 3 && Number.isFinite(b.net)); } }

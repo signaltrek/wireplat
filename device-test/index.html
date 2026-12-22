@@ -197,22 +197,37 @@ const WORKER_SRC="\nvar createNec2c = (() => {\n  var _scriptDir = typeof docume
     const g = Math.hypot(z.r - z0, z.x) / Math.hypot(z.r + z0, z.x);
     return g >= 1 ? Infinity : (1 + g) / (1 - g);
   }
+  var add = (a, b) => ({ r: a.r + b.r, x: a.x + b.x });
+  var mul = (a, b) => ({ r: a.r * b.r - a.x * b.x, x: a.r * b.x + a.x * b.r });
+  var div = (a, b) => {
+    const d = b.r * b.r + b.x * b.x;
+    return { r: (a.r * b.r + a.x * b.x) / d, x: (a.x * b.r - a.r * b.x) / d };
+  };
+  var root = (a) => {
+    const m = Math.hypot(a.r, a.x), r = Math.sqrt((m + a.r) / 2);
+    return { r, x: Math.sign(a.x || 1) * Math.sqrt((m - a.r) / 2) };
+  };
   function feedline(load, l2, f2, feet) {
     if (load.r <= 0) throw new RangeError("Load resistance must be positive");
-    const ml = matchedLoss(l2, f2, feet), a = ml * Math.LN10 / 20, b = 2 * Math.PI * f2 * feet * FT / (C * l2.vf);
-    const ch = { r: Math.cosh(a) * Math.cos(b), x: Math.sinh(a) * Math.sin(b) };
-    const sh = { r: Math.sinh(a) * Math.cos(b), x: Math.cosh(a) * Math.sin(b) };
-    const mul = (p, q) => ({ r: p.r * q.r - p.x * q.x, x: p.r * q.x + p.x * q.r });
-    const zc = mul(load, ch), zs = mul(load, sh);
-    const v = { r: zc.r + l2.z0 * sh.r, x: zc.x + l2.z0 * sh.x }, i = { r: ch.r + zs.r / l2.z0, x: ch.x + zs.x / l2.z0 };
-    const d = i.r * i.r + i.x * i.x, zIn = { r: (v.r * i.r + v.x * i.x) / d, x: (v.x * i.r - v.r * i.x) / d };
-    return { zIn, lossDb: db(zIn.r * d / load.r), matchedLossDb: ml, swrLoad: swr(load, l2.z0) };
+    const np = Math.LN10 / 20 / (100 * FT), w = 2 * Math.PI * f2 * 1e6, v = C * 1e6 * l2.vf, m = feet * FT;
+    const series = { r: 2 * l2.k1 * Math.sqrt(f2) * np * l2.z0, x: w * l2.z0 / v }, shunt = { r: 2 * l2.k2 * f2 * np / l2.z0, x: w / (l2.z0 * v) };
+    const g = root(mul(series, shunt)), zc = root(div(series, shunt)), a = g.r * m, b = g.x * m;
+    const ch = { r: Math.cosh(a) * Math.cos(b), x: Math.sinh(a) * Math.sin(b) }, sh = { r: Math.sinh(a) * Math.cos(b), x: Math.cosh(a) * Math.sin(b) };
+    const volts = add(mul(load, ch), mul(zc, sh)), amps = add(ch, div(mul(load, sh), zc)), zIn = div(volts, amps);
+    let peak2 = 0;
+    const steps = Math.max(8, Math.ceil(b / 0.06)), watts = volts.r * amps.r + volts.x * amps.x;
+    for (let n2 = 0; n2 <= steps; n2++) {
+      const p = a * n2 / steps, q = b * n2 / steps, c = { r: Math.cosh(p) * Math.cos(q), x: Math.sinh(p) * Math.sin(q) }, s = { r: Math.sinh(p) * Math.cos(q), x: Math.cosh(p) * Math.sin(q) }, u = add(mul(load, c), mul(zc, s));
+      peak2 = Math.max(peak2, Math.hypot(u.r, u.x));
+    }
+    return { zIn, volts1W: peak2 / Math.sqrt(watts), lossDb: db((volts.r * amps.r + volts.x * amps.x) / load.r), matchedLossDb: matchedLoss(l2, f2, feet), swrLoad: swr(load, l2.z0) };
   }
 
   // src/evaluate.ts
   var isRun = (s) => "line" in s;
   function chain(z, f2, sections) {
     let lossDb = 0, zIn = z;
+    const parts = [], raw = [];
     for (const s of sections) {
       if (!isRun(s)) {
         zIn = { r: zIn.r / s.ratio, x: zIn.x / s.ratio };
@@ -220,9 +235,12 @@ const WORKER_SRC="\nvar createNec2c = (() => {\n  var _scriptDir = typeof docume
       }
       const r = feedline(zIn, s.line, f2, s.feet);
       lossDb += r.lossDb;
+      parts.push(r.lossDb);
+      raw.push(r.volts1W);
       zIn = r.zIn;
     }
-    return { lossDb, zIn };
+    const volts = raw.map((v, k) => v * 10 ** (-parts.slice(k + 1).reduce((t, x) => t + x, 0) / 20));
+    return { lossDb, zIn, parts, volts };
   }
   async function evaluate(make, f2, ground, sections, solve) {
     const checks = [];
@@ -265,11 +283,11 @@ const WORKER_SRC="\nvar createNec2c = (() => {\n  var _scriptDir = typeof docume
   var TMS = "Times Microwave k1/k2";
   var TAB = "Fit to published table (10, 30, 50 MHz)";
   var LINES = {
-    rg58: { id: "rg58", label: "RG-58", z0: 50, vf: 0.66, k1: 0.4449, k2: 0, source: TAB },
-    rg8x: { id: "rg8x", label: "RG-8X", z0: 50, vf: 0.8, k1: 0.3533, k2: 0, source: TAB },
-    rg213: { id: "rg213", label: "RG-213", z0: 50, vf: 0.66, k1: 0.2198, k2: 0, source: TAB },
-    lmr240: { id: "lmr240", label: "LMR-240", z0: 50, vf: 0.84, k1: 0.24208, k2: 33e-5, source: TMS },
-    lmr400: { id: "lmr400", label: "LMR-400", z0: 50, vf: 0.86, k1: 0.12229, k2: 26e-5, source: TMS },
+    rg58: { id: "rg58", label: "RG-58", z0: 50, vf: 0.66, k1: 0.4449, k2: 0, source: TAB, volts: 1900, voltsFor: "Belden 8240" },
+    rg8x: { id: "rg8x", label: "RG-8X", z0: 50, vf: 0.8, k1: 0.3533, k2: 0, source: TAB, volts: 300, voltsFor: "Belden 9258" },
+    rg213: { id: "rg213", label: "RG-213", z0: 50, vf: 0.66, k1: 0.2198, k2: 0, source: TAB, volts: 3700, voltsFor: "Belden 8267" },
+    lmr240: { id: "lmr240", label: "LMR-240", z0: 50, vf: 0.84, k1: 0.24208, k2: 33e-5, source: TMS, volts: 1060, voltsFor: "Times Microwave LMR-240" },
+    lmr400: { id: "lmr400", label: "LMR-400", z0: 50, vf: 0.86, k1: 0.12229, k2: 26e-5, source: TMS, volts: 1760, voltsFor: "Times Microwave LMR-400" },
     w551: n7ws("w551", "450-ohm window line, 18 AWG solid (Wireman 551)", 405, 0.902, 0.33),
     w554: n7ws("w554", "450-ohm window line, 14 AWG stranded (Wireman 554)", 359, 0.928, 0.41),
     w551wet: n7ws("w551wet", "Wireman 551, wet", 387, 0.864, 5.8),

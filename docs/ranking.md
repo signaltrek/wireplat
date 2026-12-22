@@ -18,4 +18,6 @@ Gain by goal, after line loss: DX uses 5 to 25 degrees elevation, averaged over 
 
 The tuner limits, the 3 dB loss limit, the 8 dB scale and the effort points are design choices, not physics. They are in `src/planner.ts` and `src/candidates.ts`.
 
+Coax used after ladder line is the type chosen on the form. Too much voltage on it is a warning and does not change the ranking.
+
 An antenna already up is compared, never ranked. The difference shown is gain for the chosen goal after line loss, suggestion minus existing.
