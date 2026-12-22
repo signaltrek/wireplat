@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wireplat device test</title>
+<meta name="claude:search" content="Speed and accuracy test for Wireplat, an HF antenna planner. It runs a real NEC-2 solver in the browser on five wire antennas, shows how long each takes on this phone or computer, checks the answers against reference values, and gives results to copy. Ivory survey-drawing look.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f3ea,#1b1d1b);--ink:light-dark(#2a2c2a,#e6e3da);--dim:light-dark(#5d605b,#a9aca3);--grid:light-dark(#e3dfd1,#292c29);--rule:light-dark(#bdb9aa,#4a4e49);--green:light-dark(#2f5d46,#8dc0a3);--on:light-dark(#f6f3ea,#1b1d1b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+main{max-width:860px;margin:auto;padding:24px 16px 48px}
+h1{font-size:28px;line-height:1.15;margin:0 0 6px;font-weight:600}p{margin:0 0 16px;max-width:62ch}
+.dim{color:var(--dim)}[hidden]{display:none!important}
+</style></head><body><main>
+<h1>Wireplat device test</h1>
+<p>This runs the real antenna solver on your phone or computer and times it. Nothing is sent anywhere.</p>
+<style>.act{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 16px}button{font:inherit;font-weight:600;min-height:44px;padding:0 18px;border:1px solid var(--green);border-radius:4px;background:var(--green);color:var(--on);cursor:pointer}button#copy{background:none;color:var(--green)}button:disabled{opacity:.55;cursor:default}button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}</style>
+<div class="act"><button id="run">Run test</button><button id="copy" hidden>Copy results</button><span id="status" role="status" class="dim">Takes a few seconds to a minute.</span></div>
+<style>.plat{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-top:1px solid var(--rule);border-left:1px solid var(--rule);margin-bottom:24px}.plat figure{margin:0;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/100% 16px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/16px 100%}.plat svg{display:block;width:100%;height:120px;fill:none;stroke:var(--dim);stroke-width:1.5}.plat .w{stroke:var(--ink);stroke-width:2}.plat .f{fill:var(--bg);stroke:var(--ink)}.plat .done .w{stroke:var(--green);stroke-width:3}@media(max-width:500px){.plat figure:last-child{grid-column:1/-1}}figcaption{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;background:var(--bg);border-top:1px solid var(--rule);font-size:15px}figcaption b{font-variant-numeric:tabular-nums;white-space:nowrap}</style>
+<section class="plat" aria-label="Time per simulation for five test antennas">
+<figure id="a-dipole" data-a><svg viewBox="0 0 160 120" aria-hidden="true"><path d="M0 104H160M22 104V34M138 104V34"/><path class="w" d="M22 34H138"/><circle class="f" cx="80" cy="34" r="4"/></svg><figcaption>Dipole <b id="t-dipole" data-t>–</b></figcaption></figure>
+<figure id="a-vee" data-a><svg viewBox="0 0 160 120" aria-hidden="true"><path d="M0 104H160M80 104V22"/><path class="w" d="M30 50L80 22L130 50"/><circle class="f" cx="80" cy="22" r="4"/></svg><figcaption>Inverted-V <b id="t-vee" data-t>–</b></figcaption></figure>
+<figure id="a-doublet" data-a><svg viewBox="0 0 160 120" aria-hidden="true"><path d="M0 104H160M80 104V22M85 28V104"/><path class="w" d="M8 63L80 22L152 63"/><circle class="f" cx="80" cy="22" r="4"/></svg><figcaption>Doublet <b id="t-doublet" data-t>–</b></figcaption></figure>
+<figure id="a-ocf" data-a><svg viewBox="0 0 160 120" aria-hidden="true"><path d="M0 104H160M80 104V22"/><path class="w" d="M50 39L80 22L146 60"/><circle class="f" cx="80" cy="22" r="4"/></svg><figcaption>OCF <b id="t-ocf" data-t>–</b></figcaption></figure>
+<figure id="a-vertical" data-a><svg viewBox="0 0 160 120" aria-hidden="true"><path d="M0 104H160M80 104V84"/><path class="w" d="M80 84V22M34 84H126M56 92L104 76"/><circle class="f" cx="80" cy="84" r="4"/></svg><figcaption>Vertical <b id="t-vertical" data-t>–</b></figcaption></figure>
+</section>
+<style>dl{margin:0 0 20px}dl div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--rule)}dd{margin:0;flex:none;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;user-select:all}summary{min-height:44px;display:flex;align-items:center;cursor:pointer}</style>
+<dl>
+<div><dt>Full planning session, 5 antennas on 4 ground types</dt><dd id="v-session" data-t>–</dd></div>
+<div><dt>Sweep across a band, 21 frequencies</dt><dd id="v-sweep" data-t>–</dd></div>
+<div><dt>Start-up</dt><dd id="v-load" data-t>–</dd></div>
+<div><dt>Answers match the reference</dt><dd id="v-match" data-t>–</dd></div>
+</dl>
+<details id="raw" hidden><summary>Full results</summary><pre id="out"></pre></details>
+<p class="dim">Solver: <a style="color:inherit" href="https://github.com/KJ7LNW/nec2c">nec2c</a> by Neoklis Kyriazis, 5B4AZ, built for browsers with a patch from <a style="color:inherit" href="https://github.com/EA1FUO/AntennaSim">AntennaSim</a>. GPL-3.0.</p>
+</main>
+<script>/*APP*/</script>
+</body></html>

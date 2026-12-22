@@ -1,0 +1,2194 @@
+[
+ {
+  "id": "dipole at 0.035 wl 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.7%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.1 wl 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.7%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.25 wl 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.3%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.6 wl 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.5%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "sloping dipole 45 deg 3.6 MHz poor",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.3%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 90 deg 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.991",
+   "convergence: impedance 3.5%, gain 0.01 dB, feedline loss 0.02 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 120 deg 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 1.1%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 150 deg 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.2%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "doublet 44 ft 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 1.1%, gain 0.02 dB, feedline loss 0.04 dB"
+  ]
+ },
+ {
+  "id": "doublet 66 ft 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 0.9%, gain 0.04 dB, feedline loss 0.04 dB"
+  ]
+ },
+ {
+  "id": "doublet 84 ft 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 0.7%, gain 0.05 dB, feedline loss 0.03 dB"
+  ]
+ },
+ {
+  "id": "doublet 102 ft 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 0.5%, gain 0.07 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "doublet 130 ft 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 1.1%, gain 0.07 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 2 radials at 0.05 wl 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.978",
+   "convergence: impedance 0.5%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 4 radials at 0.05 wl 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.980",
+   "convergence: impedance 0.6%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 8 radials at 0.05 wl 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.985",
+   "convergence: impedance 0.7%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 4 radials at 0.035 wl 3.6 MHz veryPoor",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.980",
+   "convergence: impedance 0.6%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, drooping radials 3.6 MHz veryGood",
+  "status": "pass",
+  "checks": [
+   "average-gain: 1.033",
+   "convergence: impedance 0.9%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-L, 15% top wire 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.979",
+   "convergence: impedance 1.0%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-L, 55.00000000000001% top wire 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.981",
+   "convergence: impedance 0.3%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V over seawater 3.6 MHz sea",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 1.3%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.035 wl 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.6%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.1 wl 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.7%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.25 wl 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.3%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.6 wl 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.5%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "sloping dipole 45 deg 7.1 MHz poor",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.4%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 90 deg 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.990",
+   "convergence: impedance 3.7%, gain 0.02 dB, feedline loss 0.02 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 120 deg 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 1.1%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 150 deg 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.2%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "doublet 44 ft 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 0.7%, gain 0.01 dB, feedline loss 0.04 dB"
+  ]
+ },
+ {
+  "id": "doublet 66 ft 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 1.1%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "doublet 84 ft 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 0.8%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "doublet 102 ft 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 3.1%, gain 0.01 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "doublet 130 ft 7.1 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 16.0%, gain 0.05 dB, feedline loss 0.02 dB"
+  ]
+ },
+ {
+  "id": "vertical, 2 radials at 0.05 wl 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.976",
+   "convergence: impedance 0.4%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 4 radials at 0.05 wl 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.978",
+   "convergence: impedance 0.6%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 8 radials at 0.05 wl 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.984",
+   "convergence: impedance 0.7%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 4 radials at 0.035 wl 7.1 MHz veryPoor",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.978",
+   "convergence: impedance 0.6%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, drooping radials 7.1 MHz veryGood",
+  "status": "pass",
+  "checks": [
+   "average-gain: 1.035",
+   "convergence: impedance 0.9%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-L, 15% top wire 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.978",
+   "convergence: impedance 1.1%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-L, 55.00000000000001% top wire 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.979",
+   "convergence: impedance 0.3%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V over seawater 7.1 MHz sea",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 1.3%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.035 wl 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.5%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.1 wl 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.7%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.25 wl 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.4%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.6 wl 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.6%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "sloping dipole 45 deg 10.12 MHz poor",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.4%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 90 deg 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.989",
+   "convergence: impedance 3.8%, gain 0.03 dB, feedline loss 0.03 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 120 deg 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 1.1%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 150 deg 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.2%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "doublet 44 ft 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 0.4%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "doublet 66 ft 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 1.8%, gain 0.03 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "doublet 84 ft 10.12 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 8.4%, gain 0.02 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "doublet 102 ft 10.12 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 8.7%, gain 0.03 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "doublet 130 ft 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 1.5%, gain 0.09 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 2 radials at 0.05 wl 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.975",
+   "convergence: impedance 0.4%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 4 radials at 0.05 wl 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.977",
+   "convergence: impedance 0.6%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 8 radials at 0.05 wl 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.983",
+   "convergence: impedance 0.7%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 4 radials at 0.035 wl 10.12 MHz veryPoor",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.977",
+   "convergence: impedance 0.6%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, drooping radials 10.12 MHz veryGood",
+  "status": "pass",
+  "checks": [
+   "average-gain: 1.036",
+   "convergence: impedance 0.9%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-L, 15% top wire 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.976",
+   "convergence: impedance 1.1%, gain 0.02 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "inverted-L, 55.00000000000001% top wire 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.978",
+   "convergence: impedance 0.3%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V over seawater 10.12 MHz sea",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 1.2%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.035 wl 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.5%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.1 wl 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.7%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.25 wl 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.4%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.6 wl 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.6%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "sloping dipole 45 deg 14.1 MHz poor",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.4%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 90 deg 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.989",
+   "convergence: impedance 3.9%, gain 0.03 dB, feedline loss 0.02 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 120 deg 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 1.1%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 150 deg 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.2%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "doublet 44 ft 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 1.0%, gain 0.03 dB, feedline loss 0.02 dB"
+  ]
+ },
+ {
+  "id": "doublet 66 ft 14.1 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 15.7%, gain 0.04 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "doublet 84 ft 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 3.7%, gain 0.04 dB, feedline loss 0.03 dB"
+  ]
+ },
+ {
+  "id": "doublet 102 ft 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 1.0%, gain 0.03 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "doublet 130 ft 14.1 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 9.2%, gain 0.03 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "vertical, 2 radials at 0.05 wl 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.973",
+   "convergence: impedance 0.4%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 4 radials at 0.05 wl 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.976",
+   "convergence: impedance 0.6%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 8 radials at 0.05 wl 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.982",
+   "convergence: impedance 0.7%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 4 radials at 0.035 wl 14.1 MHz veryPoor",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.976",
+   "convergence: impedance 0.6%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, drooping radials 14.1 MHz veryGood",
+  "status": "pass",
+  "checks": [
+   "average-gain: 1.038",
+   "convergence: impedance 0.9%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-L, 15% top wire 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.975",
+   "convergence: impedance 1.2%, gain 0.03 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "inverted-L, 55.00000000000001% top wire 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.977",
+   "convergence: impedance 0.3%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V over seawater 14.1 MHz sea",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 1.2%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.035 wl 18.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.5%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.1 wl 18.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.8%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.25 wl 18.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.4%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.6 wl 18.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.6%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "sloping dipole 45 deg 18.1 MHz poor",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.4%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 90 deg 18.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.988",
+   "convergence: impedance 4.0%, gain 0.03 dB, feedline loss 0.03 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 120 deg 18.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 1.1%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 150 deg 18.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.2%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "doublet 44 ft 18.1 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 5.6%, gain 0.01 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "doublet 66 ft 18.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.994",
+   "convergence: impedance 3.4%, gain 0.01 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "doublet 84 ft 18.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 0.8%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "doublet 102 ft 18.1 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 9.6%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "doublet 130 ft 18.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 1.0%, gain 0.05 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "vertical, 2 radials at 0.05 wl 18.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.972",
+   "convergence: impedance 0.4%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 4 radials at 0.05 wl 18.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.975",
+   "convergence: impedance 0.6%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 8 radials at 0.05 wl 18.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.982",
+   "convergence: impedance 0.7%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 4 radials at 0.035 wl 18.1 MHz veryPoor",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.975",
+   "convergence: impedance 0.6%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, drooping radials 18.1 MHz veryGood",
+  "status": "pass",
+  "checks": [
+   "average-gain: 1.039",
+   "convergence: impedance 0.9%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-L, 15% top wire 18.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.974",
+   "convergence: impedance 1.2%, gain 0.03 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "inverted-L, 55.00000000000001% top wire 18.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.976",
+   "convergence: impedance 0.2%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V over seawater 18.1 MHz sea",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 1.2%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.035 wl 21.2 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.5%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.1 wl 21.2 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.8%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.25 wl 21.2 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.4%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.6 wl 21.2 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.6%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "sloping dipole 45 deg 21.2 MHz poor",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.4%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 90 deg 21.2 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.988",
+   "convergence: impedance 4.0%, gain 0.02 dB, feedline loss 0.02 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 120 deg 21.2 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.994",
+   "convergence: impedance 1.1%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 150 deg 21.2 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.2%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "doublet 44 ft 21.2 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.994",
+   "convergence: impedance 16.2%, gain 0.01 dB, feedline loss 0.05 dB"
+  ]
+ },
+ {
+  "id": "doublet 66 ft 21.2 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 0.6%, gain 0.03 dB, feedline loss 0.02 dB"
+  ]
+ },
+ {
+  "id": "doublet 84 ft 21.2 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 5.6%, gain 0.02 dB, feedline loss 0.06 dB"
+  ]
+ },
+ {
+  "id": "doublet 102 ft 21.2 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 3.8%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "doublet 130 ft 21.2 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.994",
+   "convergence: impedance 5.8%, gain 0.02 dB, feedline loss 0.05 dB"
+  ]
+ },
+ {
+  "id": "vertical, 2 radials at 0.05 wl 21.2 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.972",
+   "convergence: impedance 0.4%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 4 radials at 0.05 wl 21.2 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.974",
+   "convergence: impedance 0.6%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 8 radials at 0.05 wl 21.2 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.981",
+   "convergence: impedance 0.7%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 4 radials at 0.035 wl 21.2 MHz veryPoor",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.974",
+   "convergence: impedance 0.6%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, drooping radials 21.2 MHz veryGood",
+  "status": "pass",
+  "checks": [
+   "average-gain: 1.039",
+   "convergence: impedance 0.9%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-L, 15% top wire 21.2 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.974",
+   "convergence: impedance 1.3%, gain 0.04 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "inverted-L, 55.00000000000001% top wire 21.2 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.975",
+   "convergence: impedance 0.2%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V over seawater 21.2 MHz sea",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.994",
+   "convergence: impedance 1.2%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.035 wl 24.9 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.5%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.1 wl 24.9 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.8%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.25 wl 24.9 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.4%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.6 wl 24.9 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.7%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "sloping dipole 45 deg 24.9 MHz poor",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.4%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 90 deg 24.9 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.988",
+   "convergence: impedance 4.1%, gain 0.02 dB, feedline loss 0.03 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 120 deg 24.9 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.994",
+   "convergence: impedance 1.1%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 150 deg 24.9 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.998",
+   "convergence: impedance 0.2%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "doublet 44 ft 24.9 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.994",
+   "convergence: impedance 6.2%, gain 0.02 dB, feedline loss 0.04 dB"
+  ]
+ },
+ {
+  "id": "doublet 66 ft 24.9 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 2.0%, gain 0.01 dB, feedline loss 0.02 dB"
+  ]
+ },
+ {
+  "id": "doublet 84 ft 24.9 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.994",
+   "convergence: impedance 5.3%, gain 0.02 dB, feedline loss 0.03 dB"
+  ]
+ },
+ {
+  "id": "doublet 102 ft 24.9 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 1.0%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "doublet 130 ft 24.9 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.994",
+   "convergence: impedance 2.3%, gain 0.01 dB, feedline loss 0.04 dB"
+  ]
+ },
+ {
+  "id": "vertical, 2 radials at 0.05 wl 24.9 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.971",
+   "convergence: impedance 0.3%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 4 radials at 0.05 wl 24.9 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.974",
+   "convergence: impedance 0.6%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 8 radials at 0.05 wl 24.9 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.981",
+   "convergence: impedance 0.7%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 4 radials at 0.035 wl 24.9 MHz veryPoor",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.974",
+   "convergence: impedance 0.6%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, drooping radials 24.9 MHz veryGood",
+  "status": "pass",
+  "checks": [
+   "average-gain: 1.040",
+   "convergence: impedance 0.9%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-L, 15% top wire 24.9 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.973",
+   "convergence: impedance 1.3%, gain 0.04 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "inverted-L, 55.00000000000001% top wire 24.9 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.974",
+   "convergence: impedance 0.2%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V over seawater 24.9 MHz sea",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.994",
+   "convergence: impedance 1.1%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.035 wl 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.5%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.1 wl 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.8%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.25 wl 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.5%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "dipole at 0.6 wl 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.7%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "sloping dipole 45 deg 28.4 MHz poor",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.4%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 90 deg 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.987",
+   "convergence: impedance 4.1%, gain 0.02 dB, feedline loss 0.03 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 120 deg 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.994",
+   "convergence: impedance 1.1%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V 150 deg 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.998",
+   "convergence: impedance 0.2%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "doublet 44 ft 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.994",
+   "convergence: impedance 2.7%, gain 0.02 dB, feedline loss 0.04 dB"
+  ]
+ },
+ {
+  "id": "doublet 66 ft 28.4 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 13.5%, gain 0.01 dB, feedline loss 0.04 dB"
+  ]
+ },
+ {
+  "id": "doublet 84 ft 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.994",
+   "convergence: impedance 0.7%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "doublet 102 ft 28.4 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.994",
+   "convergence: impedance 13.4%, gain 0.00 dB, feedline loss 0.06 dB"
+  ]
+ },
+ {
+  "id": "doublet 130 ft 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.994",
+   "convergence: impedance 4.2%, gain 0.01 dB, feedline loss 0.03 dB"
+  ]
+ },
+ {
+  "id": "vertical, 2 radials at 0.05 wl 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.970",
+   "convergence: impedance 0.3%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 4 radials at 0.05 wl 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.973",
+   "convergence: impedance 0.6%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 8 radials at 0.05 wl 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.980",
+   "convergence: impedance 0.7%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, 4 radials at 0.035 wl 28.4 MHz veryPoor",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.973",
+   "convergence: impedance 0.6%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "vertical, drooping radials 28.4 MHz veryGood",
+  "status": "pass",
+  "checks": [
+   "average-gain: 1.040",
+   "convergence: impedance 0.8%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-L, 15% top wire 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.972",
+   "convergence: impedance 1.3%, gain 0.04 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "inverted-L, 55.00000000000001% top wire 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.974",
+   "convergence: impedance 0.2%, gain 0.04 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "inverted-V over seawater 28.4 MHz sea",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.994",
+   "convergence: impedance 1.1%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "bent wire, uneven slopes 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.993",
+   "convergence: impedance 0.8%, gain 0.05 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "bent wire, corner, 90 deg in plan 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.988",
+   "convergence: impedance 4.3%, gain 0.03 dB, feedline loss 0.07 dB"
+  ]
+ },
+ {
+  "id": "bent wire, steep, 60 deg 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.984",
+   "convergence: impedance 3.8%, gain 0.02 dB, feedline loss 0.10 dB"
+  ]
+ },
+ {
+  "id": "bent wire, one end hung down 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 0.8%, gain 0.02 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "bent wire, both ends turned 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.4%, gain 0.03 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "bent wire, strung downhill, one end hanging 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 1.000",
+   "convergence: impedance 0.7%, gain 0.04 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "bent wire, corner with bends 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.993",
+   "convergence: impedance 1.7%, gain 0.03 dB, feedline loss 0.04 dB"
+  ]
+ },
+ {
+  "id": "bent wire, long, bent 3.6 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.998",
+   "convergence: impedance 3.7%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "bent wire, uneven slopes 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.992",
+   "convergence: impedance 0.9%, gain 0.05 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "bent wire, corner, 90 deg in plan 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.987",
+   "convergence: impedance 4.6%, gain 0.02 dB, feedline loss 0.06 dB"
+  ]
+ },
+ {
+  "id": "bent wire, steep, 60 deg 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.983",
+   "convergence: impedance 4.1%, gain 0.04 dB, feedline loss 0.09 dB"
+  ]
+ },
+ {
+  "id": "bent wire, one end hung down 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 0.9%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "bent wire, both ends turned 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.5%, gain 0.03 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "bent wire, strung downhill, one end hanging 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 1.000",
+   "convergence: impedance 0.8%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "bent wire, corner with bends 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.992",
+   "convergence: impedance 1.8%, gain 0.03 dB, feedline loss 0.03 dB"
+  ]
+ },
+ {
+  "id": "bent wire, long, bent 7.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.998",
+   "convergence: impedance 3.8%, gain 0.02 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "bent wire, uneven slopes 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.992",
+   "convergence: impedance 0.9%, gain 0.05 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "bent wire, corner, 90 deg in plan 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.986",
+   "convergence: impedance 4.8%, gain 0.03 dB, feedline loss 0.08 dB"
+  ]
+ },
+ {
+  "id": "bent wire, steep, 60 deg 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.982",
+   "convergence: impedance 4.3%, gain 0.03 dB, feedline loss 0.12 dB"
+  ]
+ },
+ {
+  "id": "bent wire, one end hung down 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 0.9%, gain 0.01 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "bent wire, both ends turned 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.5%, gain 0.02 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "bent wire, strung downhill, one end hanging 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 1.000",
+   "convergence: impedance 0.8%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "bent wire, corner with bends 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.992",
+   "convergence: impedance 1.9%, gain 0.03 dB, feedline loss 0.04 dB"
+  ]
+ },
+ {
+  "id": "bent wire, long, bent 10.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.998",
+   "convergence: impedance 3.8%, gain 0.02 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "bent wire, uneven slopes 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.991",
+   "convergence: impedance 0.9%, gain 0.05 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "bent wire, corner, 90 deg in plan 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.985",
+   "convergence: impedance 5.0%, gain 0.03 dB, feedline loss 0.07 dB"
+  ]
+ },
+ {
+  "id": "bent wire, steep, 60 deg 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.981",
+   "convergence: impedance 4.4%, gain 0.03 dB, feedline loss 0.12 dB"
+  ]
+ },
+ {
+  "id": "bent wire, one end hung down 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 0.9%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "bent wire, both ends turned 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.5%, gain 0.03 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "bent wire, strung downhill, one end hanging 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 1.000",
+   "convergence: impedance 0.8%, gain 0.04 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "bent wire, corner with bends 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.991",
+   "convergence: impedance 1.9%, gain 0.03 dB, feedline loss 0.04 dB"
+  ]
+ },
+ {
+  "id": "bent wire, long, bent 14.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.998",
+   "convergence: impedance 3.9%, gain 0.02 dB, feedline loss 0.04 dB"
+  ]
+ },
+ {
+  "id": "bent wire, uneven slopes 18.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.991",
+   "convergence: impedance 0.9%, gain 0.05 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "bent wire, corner, 90 deg in plan 18.1 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.984",
+   "convergence: impedance 5.1%, gain 0.03 dB, feedline loss 0.09 dB"
+  ]
+ },
+ {
+  "id": "bent wire, steep, 60 deg 18.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.980",
+   "convergence: impedance 4.6%, gain 0.03 dB, feedline loss 0.13 dB"
+  ]
+ },
+ {
+  "id": "bent wire, one end hung down 18.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 0.9%, gain 0.02 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "bent wire, both ends turned 18.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.5%, gain 0.02 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "bent wire, strung downhill, one end hanging 18.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 1.000",
+   "convergence: impedance 0.9%, gain 0.04 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "bent wire, corner with bends 18.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.991",
+   "convergence: impedance 2.0%, gain 0.02 dB, feedline loss 0.04 dB"
+  ]
+ },
+ {
+  "id": "bent wire, long, bent 18.1 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.998",
+   "convergence: impedance 3.9%, gain 0.02 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "bent wire, uneven slopes 21.2 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.991",
+   "convergence: impedance 0.9%, gain 0.05 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "bent wire, corner, 90 deg in plan 21.2 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.984",
+   "convergence: impedance 5.2%, gain 0.03 dB, feedline loss 0.08 dB"
+  ]
+ },
+ {
+  "id": "bent wire, steep, 60 deg 21.2 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.979",
+   "convergence: impedance 4.7%, gain 0.03 dB, feedline loss 0.13 dB"
+  ]
+ },
+ {
+  "id": "bent wire, one end hung down 21.2 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 0.9%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "bent wire, both ends turned 21.2 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.5%, gain 0.03 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "bent wire, strung downhill, one end hanging 21.2 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 1.000",
+   "convergence: impedance 0.9%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "bent wire, corner with bends 21.2 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.990",
+   "convergence: impedance 2.0%, gain 0.02 dB, feedline loss 0.04 dB"
+  ]
+ },
+ {
+  "id": "bent wire, long, bent 21.2 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.998",
+   "convergence: impedance 3.9%, gain 0.02 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "bent wire, uneven slopes 24.9 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.990",
+   "convergence: impedance 0.9%, gain 0.05 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "bent wire, corner, 90 deg in plan 24.9 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.984",
+   "convergence: impedance 5.3%, gain 0.03 dB, feedline loss 0.09 dB"
+  ]
+ },
+ {
+  "id": "bent wire, steep, 60 deg 24.9 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.979",
+   "convergence: impedance 4.8%, gain 0.03 dB, feedline loss 0.14 dB"
+  ]
+ },
+ {
+  "id": "bent wire, one end hung down 24.9 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 0.9%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "bent wire, both ends turned 24.9 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.5%, gain 0.03 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "bent wire, strung downhill, one end hanging 24.9 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 1.000",
+   "convergence: impedance 0.9%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "bent wire, corner with bends 24.9 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.990",
+   "convergence: impedance 2.0%, gain 0.03 dB, feedline loss 0.05 dB"
+  ]
+ },
+ {
+  "id": "bent wire, long, bent 24.9 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.998",
+   "convergence: impedance 4.0%, gain 0.02 dB, feedline loss 0.04 dB"
+  ]
+ },
+ {
+  "id": "bent wire, uneven slopes 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.990",
+   "convergence: impedance 0.9%, gain 0.05 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "bent wire, corner, 90 deg in plan 28.4 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.983",
+   "convergence: impedance 5.4%, gain 0.03 dB, feedline loss 0.09 dB"
+  ]
+ },
+ {
+  "id": "bent wire, steep, 60 deg 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.978",
+   "convergence: impedance 4.8%, gain 0.03 dB, feedline loss 0.14 dB"
+  ]
+ },
+ {
+  "id": "bent wire, one end hung down 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 0.9%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "bent wire, both ends turned 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.5%, gain 0.02 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "bent wire, strung downhill, one end hanging 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 1.000",
+   "convergence: impedance 0.9%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "bent wire, corner with bends 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.990",
+   "convergence: impedance 2.0%, gain 0.03 dB, feedline loss 0.05 dB"
+  ]
+ },
+ {
+  "id": "bent wire, long, bent 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.998",
+   "convergence: impedance 4.0%, gain 0.02 dB, feedline loss 0.05 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 3.7 MHz wire, 80/20 3.7 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.997",
+   "convergence: impedance 0.2%, gain 0.05 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 3.7 MHz wire, 80/20 7.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.997",
+   "convergence: impedance 0.6%, gain 0.03 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 3.7 MHz wire, 80/20, bent 7.12 MHz veryGood",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.5%, gain 0.01 dB, feedline loss 0.03 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 3.7 MHz wire, 80/20 14.15 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 6.8%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 3.7 MHz wire, 80/20, bent 14.15 MHz veryGood",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.994",
+   "convergence: impedance 5.3%, gain 0.01 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 3.7 MHz wire, 80/20 18.118 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 13.6%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 3.7 MHz wire, 80/20, bent 18.118 MHz veryGood",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 12.8%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 3.7 MHz wire, 80/20 24.94 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 2.1%, gain 0.01 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 3.7 MHz wire, 80/20, bent 24.94 MHz veryGood",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 2.4%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 3.7 MHz wire, 80/20 28.4 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 5.4%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 3.7 MHz wire, 80/20, bent 28.4 MHz veryGood",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 4.2%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 3.7 MHz wire, one-third 3.7 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 0.5%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 3.7 MHz wire, one-third 7.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 0.8%, gain 0.05 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 3.7 MHz wire, one-third, bent 7.12 MHz veryGood",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 0.8%, gain 0.03 dB, feedline loss 0.02 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 3.7 MHz wire, one-third 14.15 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 1.6%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 3.7 MHz wire, one-third, bent 14.15 MHz veryGood",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 1.8%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 3.7 MHz wire, one-third 18.118 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 1.5%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 3.7 MHz wire, one-third, bent 18.118 MHz veryGood",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 2.1%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 3.7 MHz wire, one-third 24.94 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 2.4%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 3.7 MHz wire, one-third, bent 24.94 MHz veryGood",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 2.6%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 3.7 MHz wire, one-third 28.4 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 6.0%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 3.7 MHz wire, one-third, bent 28.4 MHz veryGood",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 5.4%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 7.12 MHz wire, 80/20 7.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.997",
+   "convergence: impedance 0.3%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 7.12 MHz wire, 80/20 14.15 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.997",
+   "convergence: impedance 0.5%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 7.12 MHz wire, 80/20, bent 14.15 MHz veryGood",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.999",
+   "convergence: impedance 0.6%, gain 0.03 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 7.12 MHz wire, 80/20 21.2 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 0.4%, gain 0.01 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 7.12 MHz wire, 80/20, bent 21.2 MHz veryGood",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 0.7%, gain 0.01 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 7.12 MHz wire, 80/20 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 1.6%, gain 0.01 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 7.12 MHz wire, 80/20, bent 28.4 MHz veryGood",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 3.1%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 7.12 MHz wire, one-third 7.12 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 0.5%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 7.12 MHz wire, one-third 14.15 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 0.3%, gain 0.03 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 7.12 MHz wire, one-third, bent 14.15 MHz veryGood",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.997",
+   "convergence: impedance 0.3%, gain 0.04 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 7.12 MHz wire, one-third 21.2 MHz average",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 14.3%, gain 0.00 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 7.12 MHz wire, one-third, bent 21.2 MHz veryGood",
+  "status": "sensitive",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 14.1%, gain 0.01 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 7.12 MHz wire, one-third 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 0.7%, gain 0.01 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 7.12 MHz wire, one-third, bent 28.4 MHz veryGood",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 0.9%, gain 0.00 dB, feedline loss 0.01 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 14.15 MHz wire, 80/20 14.15 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.997",
+   "convergence: impedance 0.7%, gain 0.02 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 14.15 MHz wire, 80/20 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 0.6%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 14.15 MHz wire, 80/20, bent 28.4 MHz veryGood",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.997",
+   "convergence: impedance 1.0%, gain 0.01 dB, feedline loss 0.02 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 14.15 MHz wire, one-third 14.15 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.995",
+   "convergence: impedance 0.8%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 14.15 MHz wire, one-third 28.4 MHz average",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 0.5%, gain 0.00 dB, feedline loss 0.00 dB"
+  ]
+ },
+ {
+  "id": "off-centre-fed 14.15 MHz wire, one-third, bent 28.4 MHz veryGood",
+  "status": "pass",
+  "checks": [
+   "average-gain: 0.996",
+   "convergence: impedance 0.7%, gain 0.01 dB, feedline loss 0.01 dB"
+  ]
+ }
+]

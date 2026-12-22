@@ -1,0 +1,22 @@
+--- a/somnec.c	2026-12-22 10:24:53.124919341 -0700
++++ b/somnec.c	2026-12-22 10:24:53.142095015 -0700
+@@ -381,7 +381,9 @@
+ 	  gshank(cp2,delta2,ans,6,sum,0,bk,bk);
+ 	}
+ 
+-	jump = TRUE;
++	/* Wireplat fix: the Fortran goes on to integrate below the branch points (label 8)
++	 * when the path between the cuts is not used. Leaving jump TRUE skipped both paths. */
++	jump = ! jump;
+ 
+   } /* if( (rmis >= 2.*ck2) || (rho >= 1.e-10) ) */
+   else
+@@ -599,7 +601,7 @@
+ 		if(den < denm)
+ 		  den=denm;
+ 		a1=q1[i][j]-a1;
+-		amg=fabs(creal(a1)+fabs(cimag(a1)));
++		amg=fabs(creal(a1))+fabs(cimag(a1)); /* Wireplat fix: misplaced parenthesis */
+ 		if(amg > den)
+ 		{
+ 		  brk = TRUE;

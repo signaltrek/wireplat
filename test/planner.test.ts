@@ -1,0 +1,126 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { SCENARIOS } from '../src/scenarios.ts'; import { Planner, Cancelled, matchOf, measures } from '../src/planner.ts'; import { versus } from '../src/planner.ts'; import { generate, layout, mineCandidate, mineIssues, lineDist, ROOF_GAP, type Input, type Obstacle, type Mine } from '../src/candidates.ts'; import { solve } from '../src/solver-node.ts'; import * as M from '../src/model.ts'; import { GROUNDS } from '../src/data.ts'; import { elevationView, sides, yard } from '../web/draw.ts'; import { BANDS } from '../src/bands.ts';
+const sc = (id: string) => structuredClone(SCENARIOS.find(s => s.id === id)!.input);
+let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, r = (a: number, b: number) => a + (b - a) * rnd();
+test('300 random lots: every candidate stays on the lot, off the roof, under the limit and above the clearance', () => {
+  let n = 0, bent = 0, over = 0, moves = 0; const kinds = new Set<string>();
+  for (let t = 0; t < 300; t++) {
+    const w = r(20, 200), d = r(20, 200), bands = BANDS.map(b => b.id).filter(() => rnd() < 0.4); if (!bands.length) bands.push('20');
+    const hw = r(8, w * 0.6), hd = r(8, d * 0.6), house = rnd() < 0.6 ? { x: r(0, w - hw), y: r(0, d - hd), w: hw, d: hd, h: r(12, 28) } : null;
+    const i: Input = { ...sc('b'), yard: { w, d }, house, points: Array.from({ length: 1 + Math.floor(rnd() * 3) }, (_, k) => ({ name: `P${k}`, x: r(3, w - 3), y: r(3, d - 3), h: r(10, 70) })), heightLimit: r(15, 60), bands, mainBand: bands[0], bearing: rnd() < 0.5 ? null : r(0, 359), clearance: r(5, 10), canBuy: rnd() < 0.7, wireFt: rnd() < 0.5 ? null : r(20, 200), line: rnd() < 0.5 ? 'rg8x' : 'w551', lineFt: r(20, 150), ground: ['average', 'sea', 'unsure'][Math.floor(rnd() * 3)] };
+    const g = generate(i); assert.ok(g.candidates.length + g.rejected.length > 0);
+    for (const c of g.candidates) { n++; kinds.add(c.kind); if (c.legs?.some(l => l.bend !== null)) bent++; let crosses = false;
+      for (const x of layout(c)) for (let q = 0; q <= 1; q += 0.05) { const e = { x: x.a.x + q * (x.b.x - x.a.x), y: x.a.y + q * (x.b.y - x.a.y), z: x.a.z + q * (x.b.z - x.a.z) };
+        assert.ok(e.x > 0 && e.y > 0 && e.x < w && e.y < d, `${c.name} leaves the lot`); assert.ok(e.z <= i.heightLimit + 0.01, `${c.name} too high`); assert.ok(e.z >= i.clearance - 0.3, `${c.name} too low: ${e.z} < ${i.clearance}`);
+        if (house && e.x > house.x && e.y > house.y && e.x < house.x + house.w && e.y < house.y + house.d) { crosses = true; const near = [c.at, c.second].filter(p => p && Math.hypot(p.x - e.x, p.y - e.y) < 9).map(p => p!.h - 2); assert.ok(e.z >= (near.length ? Math.min(house.h, ...near) - 0.3 : house.h + ROOF_GAP - 0.5), `${c.name} hits the roof: ${e.z} vs ${house.h}`); } }
+      if (crosses) over++; if (!i.canBuy) { assert.equal(c.buy.length, 0); if (i.wireFt !== null) assert.ok(c.wireFt <= i.wireFt); } }
+    for (const x of g.rejected) assert.match(x.reason, /^[A-Z].*\.$/);
+    for (const m of g.moves) { moves++; const p = i.points.find(q => q.name === m.support)!; assert.ok(m.unlocks.length); assert.ok(Math.abs(Math.hypot(p.x - m.x, p.y - m.y) - m.feet) < 1.5);
+      const j = { ...i, canBuy: true, points: i.points.map(q => (q === p ? { ...q, x: m.x, y: m.y } : q)) }, names = generate(j).candidates.map(c => c.name); assert.ok(m.unlocks.some(u => names.some(q => q.startsWith(u.replace(/vertical .*/, '')))), `moving did not help: ${m.unlocks}`); }
+  }
+  assert.ok(n > 500 && bent > 30 && over > 30 && moves > 30, `${n} ${bent} ${over} ${moves}`); assert.deepEqual([...kinds].sort(), ['dipole', 'doublet', 'ocf', 'sloper', 'vee', 'vertical']);
+});
+const thing = (o: Partial<Obstacle> & Pick<Obstacle, 'kind' | 'x' | 'y'>): Obstacle => ({ name: o.kind, w: 0, d: 0, h: 0, r: 0, x2: 0, y2: 0, ...o });
+test('200 crowded lots: no wire or support breaks the rule for a tree, building, no-wire area or power line', () => {
+  let n = 0, blocked = 0, lines = 0;
+  for (let t = 0; t < 200; t++) {
+    const w = r(60, 160), d = r(70, 180), obstacles: Obstacle[] = [thing({ kind: 'tree', x: r(5, w - 5), y: r(5, d - 5), r: r(3, 14), h: r(12, 70) }), thing({ kind: 'building', x: r(0, w - 20), y: r(0, d - 20), w: r(8, 20), d: r(8, 20), h: r(8, 16) }), thing({ kind: 'area', x: r(0, w - 25), y: r(0, d - 25), w: r(6, 25), d: r(6, 25) })];
+    if (rnd() < 0.7) { const y = rnd() < 0.5 ? r(-30, 5) : d + r(-5, 30); obstacles.push(thing({ kind: 'power', x: -10, y, x2: w + 10, y2: y + r(-8, 8) })); }
+    const i: Input = { ...sc('e'), yard: { w, d }, house: null, obstacles, points: [{ name: 'A', x: r(4, w - 4), y: r(4, d - 4), h: r(20, 50) }, { name: 'B', x: r(4, w - 4), y: r(4, d - 4), h: r(15, 45) }], heightLimit: 60, bands: ['40', '20'], mainBand: '20' }, g = generate(i);
+    for (const c of g.candidates) { n++; const ups = [c.at, c.second].filter(p => p !== undefined);
+      for (const o of obstacles) if (o.kind === 'power') for (const p of ups) { lines++; assert.ok(lineDist(o, p.x, p.y) >= p.h + 10 - 1e-6, `${p.name} could fall on the line`); }
+      for (const x of layout(c)) for (let q = 0; q <= 1; q += 0.04) { const e = { x: x.a.x + q * (x.b.x - x.a.x), y: x.a.y + q * (x.b.y - x.a.y), z: x.a.z + q * (x.b.z - x.a.z) };
+        for (const o of obstacles) {
+          const near = ups.filter(p => Math.hypot(p.x - e.x, p.y - e.y) < 9).map(p => p.h - 2), inBox = e.x > o.x + 0.3 && e.y > o.y + 0.3 && e.x < o.x + o.w - 0.3 && e.y < o.y + o.d - 0.3;
+          if (o.kind === 'tree' && !ups.some(p => Math.hypot(p.x - o.x, p.y - o.y) < o.r + 2.1)) assert.ok(Math.hypot(e.x - o.x, e.y - o.y) > o.r + 1 || e.z > o.h + 1, `${c.name} hits the tree`);
+          if (o.kind === 'building' && inBox) assert.ok(e.z >= (near.length ? Math.min(o.h, ...near) - 0.3 : o.h + ROOF_GAP - 0.5), `${c.name} hits the building`);
+          if (o.kind === 'area' && inBox) assert.fail(`${c.name} crosses the no-wire area`);
+          if (o.kind === 'power') assert.ok(lineDist(o, e.x, e.y) >= e.z + 9.5, `${c.name} is too close to the power line`); } } }
+    blocked += g.rejected.length;
+  }
+  assert.ok(n > 500 && blocked > 100 && lines > 200, `${n} ${blocked} ${lines}`);
+});
+test('a power line within falling distance rules a support out, whatever the height limit, and says why', async () => {
+  const i: Input = { ...sc('b'), heightLimit: 25, obstacles: [thing({ kind: 'power', name: 'Service drop', x: 0, y: 0, x2: 90, y2: 0 })] }; // mast 45 ft away, 40 ft tall
+  const g = generate(i); assert.equal(g.candidates.length, 0); assert.ok(g.rejected.every(x => /power line/.test(x.reason))); assert.ok(g.moves.length && g.moves.every(m => m.y >= 50), 'moves lead away from the line');
+  const out = await new Planner(solve).run(i); assert.match(out.notices.join(' '), /Mast is 45 ft from Service drop\. At 40 ft tall it could fall within 10 ft of it.*no taller than 35 ft/);
+  i.obstacles[0].y = i.obstacles[0].y2 = -20; const far = await new Planner(solve).run(i); assert.ok(far.picks.length); assert.match(far.notices.join(' '), /RSGB advises at least twice its height, 80 ft/);
+});
+test('the obstacle named in a reason really is the one in the way', () => {
+  let n = 0; for (let t = 0; t < 120; t++) { const w = r(55, 80), d = r(60, 90), i: Input = { ...sc('b'), yard: { w, d }, obstacles: [thing({ kind: 'tree', name: 'Oak', x: r(10, w - 10), y: r(10, d - 10), r: r(6, 12), h: 60 }), thing({ kind: 'area', name: 'Pool', x: r(5, w - 25), y: r(5, d - 25), w: 20, d: 20 })], points: [{ name: 'Mast', x: r(5, w - 5), y: r(5, d - 5), h: 36 }], bands: ['80', '40', '20'], mainBand: '40' };
+    for (const x of generate(i).rejected) { const who = x.reason.match(/^(Oak|Pool) is in the way/)?.[1]; if (!who || !x.name.endsWith(' dipole')) continue; n++; assert.ok(generate({ ...i, obstacles: i.obstacles.filter(o => o.name !== who) }).candidates.some(c => c.name.startsWith(x.name)), `${x.name}: ${x.reason}`); } }
+  assert.ok(n > 5, String(n));
+});
+test('an existing antenna identical to a suggestion compares as exactly equal', async () => {
+  const i = sc('e'), a = (await new Planner(solve).run(i)).picks.find(p => p.c.kind === 'doublet')!, c = a.c, tip = (k: 0 | 1) => c.apex - (a.length / 2) * Math.sin((c.legs![k].droop * Math.PI) / 180);
+  assert.ok(c.legs!.every(l => l.bend === null)); i.mine = { length: a.length, split: 0.5, x: c.at.x, y: c.at.y, h: c.apex, az: [c.legs![0].az, c.legs![1].az], end: [tip(0), tip(1)], line: 'w551', lineFt: c.lineFt, tail: 0 };
+  const out = await new Planner(solve).run(i), same = out.picks.find(p => p.c.id === c.id)!; for (const id of i.bands) assert.ok(Math.abs(versus(same, out.mine, id)!) < 0.02, `${id}: ${versus(same, out.mine, id)}`);
+  assert.ok(out.notices.some(n => /your 102 ft doublet/i.test(n)));
+});
+test('an existing antenna is checked, never ranked, and never guessed at', async () => {
+  const i = sc('f'), before = await new Planner(solve).run({ ...i, mine: null }), out = await new Planner(solve).run(i); assert.deepEqual(out.picks.map(p => [p.c.id, p.score.total]), before.picks.map(p => [p.c.id, p.score.total])); assert.equal(before.mine, null);
+  for (const b of out.mine!.bands.filter(b => b.covered)) assert.ok(b.status === 'pass' || b.status === 'sensitive');
+  const low = await new Planner(solve).run({ ...i, bands: ['80', '20'], mainBand: '80', mine: { ...i.mine!, end: [5, 5] } }); assert.ok(!low.mine!.bands.some(b => b.band.id === '80')); assert.match(low.notices.join(' '), /hangs too low to model on 80 m/);
+});
+test('an existing antenna entered through the house or past the lot is pointed out', () => {
+  const i = sc('f'), m = i.mine as Mine; assert.deepEqual(mineIssues(i), []); assert.match(mineIssues({ ...i, mine: { ...m, end: [12, 14] } }).join(), /through the house/); assert.match(mineIssues({ ...i, mine: { ...m, x: 70, az: [190, 90] } }).join(), /past the lot line/);
+  const total = layout(mineCandidate(m)).reduce((t, x) => t + Math.hypot(x.b.x - x.a.x, x.b.y - x.a.y, x.b.z - x.a.z), 0); assert.ok(Math.abs(total - 88) < 0.1);
+});
+test('left-out reasons: one per antenna, only when no shape of it fits, and the named fix works', () => {
+  let eave = 0, fixes = 0, ell = 0;
+  for (let t = 0; t < 150; t++) {
+    const w = r(55, 110), d = r(80, 150), hw = r(30, Math.min(55, w - 12)), hd = r(25, 40), house = { x: r(4, w - hw - 4), y: r(20, d - hd - 25), w: hw, d: hd, h: r(14, 26) };
+    const points = [{ name: 'Mast', x: r(5, w - 5), y: r(house.y + hd + 1, d - 4), h: r(22, 40) }, { name: 'Eave', x: house.x + hw / 2, y: house.y + hd, h: house.h - 4 }], i: Input = { ...sc('e'), yard: { w, d }, house, points, bands: ['80', '40', '20'], mainBand: '40', heightLimit: 60 }, g = generate(i), have = g.candidates.map(c => c.name);
+    eave += g.candidates.filter(c => c.second?.name === 'Eave').length; ell += have.filter(n => n.includes('inverted-L')).length;
+    for (const x of g.rejected) { assert.ok(!have.some(n => n.startsWith(x.name.split(' dipole')[0] + ' dipole') && x.name.endsWith(' dipole')), `${x.name} is left out but fits`);
+      const fix = x.reason.match(/would fit if Mast were about (\d+) ft/); if (fix && x.name.endsWith(' dipole')) { fixes++; assert.ok(generate({ ...i, points: [{ ...points[0], h: Number(fix[1]) }] }).candidates.some(c => c.name.startsWith(x.name)), x.reason); } } }
+  assert.ok(eave > 20 && fixes > 5 && ell > 20, `${eave} ${fixes} ${ell}`);
+});
+test('a wire strung between two supports may slide along and hang unevenly', () => {
+  const i: Input = { ...sc('b'), yard: { w: 90, d: 60 }, points: [{ name: 'Mast', x: 10, y: 30, h: 40 }, { name: 'Shed', x: 60, y: 30, h: 14 }], bands: ['40'], mainBand: '40' }, c = generate(i).candidates.find(c => c.name === '40 m dipole, between two supports')!;
+  assert.ok(c); const total = layout(c).reduce((t, x) => t + Math.hypot(x.b.x - x.a.x, x.b.y - x.a.y, x.b.z - x.a.z), 0); assert.ok(Math.abs(total - c.length) < 0.2); assert.ok(Math.min(...layout(c).flatMap(x => [x.a.z, x.b.z])) >= 8);
+});
+test('a height limit below a support is pointed out', async () => { const i = sc('b'); i.heightLimit = 25; const out = await new Planner(solve).run(i); assert.ok(out.notices.some(n => /height limit is 25 ft/.test(n))); });
+test('a narrow lot still takes long wires, by sloping, turning and bending them', () => {
+  const i: Input = { ...sc('b'), yard: { w: 60, d: 50 }, points: [{ name: 'Mast', x: 20, y: 36, h: 40 }], entry: { x: 20, y: 46 }, bands: ['40', '20', '15', '10'] }, names = generate(i).candidates.map(c => c.name).join();
+  for (const want of [/40 m dipole, inverted-V/, /40 m off-center-fed/, /102 ft doublet/]) assert.match(names, want);
+});
+test('straight, equal legs give exactly the validated inverted-V', () => {
+  const s = (az: number): M.Leg => ({ az, droop: 30, bendAt: null, bend: null }), a = M.invertedV({ f: 14.1, length: 10.2, apex: 12, angle: 120, azimuth: 30 }), b = M.bentDipole({ f: 14.1, length: 10.2, apex: 12, legs: [s(30), s(210)] });
+  a.wires.forEach((w, k) => { assert.equal(w.segs, b.wires[k].segs); [...w.a, ...w.b].forEach((v, q) => assert.ok(Math.abs(v - [...b.wires[k].a, ...b.wires[k].b][q]) < 1e-9)); });
+});
+test('compass directions: an east-west wire is strongest to the north or south', async () => {
+  const x = await solve(M.deck(M.dipole({ f: 14.15, length: 10.1, height: 11, azimuth: 90 }), { ground: GROUNDS.average, freqs: { start: 14.15 }, pattern: M.UPPER })), m = measures(x, 0), e = measures(x, 90);
+  assert.ok([0, 180].includes(m.bestBearing)); assert.ok(m.toward! > e.toward! + 5);
+});
+test('side views match the plan: same positions, true heights', () => {
+  const g = generate(sc('e')); for (const c of g.candidates) for (const from of ['south', 'east'] as const) { const svg = elevationView(sc('e'), c, c.length, { metric: false }, from); assert.ok(!/NaN|undefined|Infinity/.test(svg), c.name); assert.equal((svg.match(/House /g) ?? []).length, 1); }
+  for (const c of [...generate(sc('f')).candidates, mineCandidate(sc('f').mine!)]) for (const from of ['south', 'east'] as const) { const svg = elevationView(sc('f'), c, c.length, { metric: false }, from); assert.ok(!/NaN|undefined|Infinity|width="-/.test(svg), c.name); }
+  assert.ok(!/NaN|undefined|Infinity/.test(yard(sc('f'), { metric: true }, undefined, true).svg));
+  const ns = g.candidates.find(c => c.name === '20 m dipole, inverted-V')!; assert.deepEqual(sides(ns, ns.length), ['east'], 'a north-south wire is drawn from the east');
+});
+test('a tuner is never assumed to match everything', () => {
+  const z = { r: 50, x: 0 }; assert.equal(matchOf(1.5, 1, 'none', z), 'direct'); assert.equal(matchOf(2.5, 1, 'none', z), 'no'); assert.equal(matchOf(2.5, 1, 'internal', z), 'tuner'); assert.equal(matchOf(5, 1, 'internal', z), 'no');
+  assert.equal(matchOf(30, 1, 'wide', z), 'hard'); assert.equal(matchOf(500, 1, 'wide', z), 'no'); assert.equal(matchOf(1.2, 6, 'wide', z), 'no', 'low SWR does not excuse a lossy line');
+});
+for (const id of ['a', 'b', 'c', 'd', 'e', 'f']) test(`scenario ${id.toUpperCase()} gives checked, distinct, useful choices`, async () => {
+  const i = sc(id), p = new Planner(solve), out = await p.run(i); assert.ok(out.picks.length >= 3 && out.picks.length <= 5, String(out.picks.length));
+  assert.equal(new Set(out.picks.map(a => a.c.name)).size, out.picks.length); assert.ok(out.others.length > 0);
+  assert.ok(!JSON.stringify(out).toLowerCase().includes('linked')); for (const a of out.picks) { assert.ok(a.titles.length && a.why.length); for (const b of a.bands.filter(b => b.covered)) { assert.ok(['pass', 'sensitive'].includes(b.status!)); assert.ok(b.lossDb <= 3 && Number.isFinite(b.net)); } }
+  const names = out.picks.map(a => a.c.kind);
+  if (id === 'a') { assert.ok(out.picks.some(p => p.bands.filter(b => b.covered).length === 4)); assert.ok(out.others.some(o => /vertical/.test(o.name))); }
+  if (id === 'b') assert.ok(names.includes('doublet'), 'uses the ladder line and tuner');
+  if (id === 'c') for (const a of out.picks) { assert.equal(a.c.buy.length, 0); assert.ok(a.c.wireFt <= 75); }
+  if (id === 'd') { assert.ok(names.includes('vertical') && (names.includes('vee') || names.includes('ocf'))); assert.ok(out.notices.length, 'explains vertical versus wire'); }
+  const again = await new Planner(solve).run(i); assert.deepEqual(again.picks.map(a => [a.c.id, a.score.total]), out.picks.map(a => [a.c.id, a.score.total]));
+});
+test('changing weights re-ranks without starting over', async () => {
+  const i = sc('a'), p = new Planner(solve), a = await p.run(i), n = p.simulations, b = await p.rank({ coverage: 0, performance: 0, simplicity: 0, purchases: 0, visibility: 3 });
+  assert.ok(b.picks[0].c.wireFt < a.picks[0].c.wireFt); assert.ok(p.simulations - n < n);
+});
+test('an impossible yard gets reasons, not a forced answer', async () => {
+  const i = { ...sc('a'), yard: { w: 14, d: 14 }, points: [{ name: 'Post', x: 7, y: 7, h: 10 }], entry: { x: 2, y: 2 }, bands: ['80', '40'], mainBand: '80' }, out = await new Planner(solve).run(i);
+  assert.equal(out.picks.length, 0); assert.ok(out.others.length >= 3);
+});
+test('cancel stops the work', async () => { const p = new Planner(async d => { p.cancel(); return solve(d); }); await assert.rejects(p.run(sc('b')), Cancelled); });
+test('failed simulations are reported, never ranked', async () => { const out = await new Planner(async () => { throw new Error('boom'); }).run(sc('b')); assert.equal(out.picks.length, 0); assert.ok(out.others.some(o => /failed: boom/.test(o.reason))); });
