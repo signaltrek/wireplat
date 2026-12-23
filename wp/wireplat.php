@@ -55,7 +55,7 @@ function wireplat_menu_icon() {
 	wp_enqueue_style( 'wireplat-nav' );
 	wp_add_inline_style(
 		'wireplat-nav',
-		'.nav-wireplat .wp-block-navigation-item__content{white-space:nowrap}.nav-wireplat .wp-block-navigation-item__content::before{content:"";display:inline-block;width:1.2em;height:1.2em;margin-right:.35em;vertical-align:-.22em;background:url("' . esc_url_raw( plugins_url( 'app/icon.svg', __FILE__ ) ) . '") center/contain no-repeat}'
+		'.nav-wireplat .wp-block-navigation-item__content{white-space:nowrap}.nav-wireplat .wp-block-navigation-item__content::before{content:"";display:inline-block;width:1.2em;height:1.2em;margin-right:.35em;vertical-align:-.22em;background:url("' . esc_url_raw( plugins_url( 'app/icon.webp', __FILE__ ) ) . '") center/contain no-repeat}'
 	);
 }
 add_action( 'wp_enqueue_scripts', 'wireplat_menu_icon' );

@@ -1,10 +1,10 @@
 # WordPress plugin
 
-Version 1.0.0 is the first public release: the whole planner on one page.
+Version 1.0.1 is the current release: the whole planner on one page.
 
 ## Install
 
-1. In WordPress, go to Plugins, Add Plugin, Upload Plugin, and choose `wireplat-1.0.0.zip`. Install and activate it.
+1. In WordPress, go to Plugins, Add Plugin, Upload Plugin, and choose `wireplat-1.0.1.zip`. Install and activate it.
 2. Make a new page. Add a Shortcode block with `[wireplat]` and a second one with `[wireplat_check]`.
 3. Set the page's visibility to Password protected, so it can be opened on a phone without logging in. Publish it, and leave it out of the menus.
 4. Open the page, press "Run the check", then "Copy the report". Do this on each device that matters.
