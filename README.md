@@ -1,7 +1,9 @@
 # Wireplat
 
 Finds which HF antennas fit a property, using real NEC-2 simulation in the visitor's browser.
-For W5KV.com. Status: released. How to use it: `docs/user-guide.md`. How to install it: `docs/wordpress.md`.
+For [w5kv.com/wireplat](https://w5kv.com/wireplat/). Status: released. How to use it: `docs/user-guide.md`. How to install it: `docs/wordpress.md`.
+
+![A lot with a house, mast, trees and the wire that fits](docs/images/wireplat-antenna-plan.webp)
 
 ## What is here
 
