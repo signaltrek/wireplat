@@ -20,6 +20,11 @@ For W5KV.com. Status: Phase 4 in progress, a working visual planner under review
 - `test/`: automated tests and reference results
 - `device-test/`: the speed and accuracy page
 
+## New in 0.8.1
+
+- Every browser divides a wire the same way, so every device gives the same answer
+- The plan is no longer covered by the WordPress toolbar for a logged-in user
+
 ## New in 0.8.0
 
 - A WordPress plugin for testing, with a check that reports how the hosting and the device behave

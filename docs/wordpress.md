@@ -1,10 +1,10 @@
 # WordPress plugin
 
-Version 0.8.0 is a test build for one unlisted page. It is the whole planner, packaged to find out whether the hosting delivers it properly.
+Version 0.8.1 is a test build for one unlisted page. It is the whole planner, packaged to find out whether the hosting delivers it properly.
 
 ## Install
 
-1. In WordPress, go to Plugins, Add Plugin, Upload Plugin, and choose `wireplat-0.8.0.zip`. Install and activate it.
+1. In WordPress, go to Plugins, Add Plugin, Upload Plugin, and choose `wireplat-0.8.1.zip`. Install and activate it.
 2. Make a new page. Add a Shortcode block with `[wireplat]` and a second one with `[wireplat_check]`.
 3. Set the page's visibility to Password protected, so it can be opened on a phone without logging in. Publish it, and leave it out of the menus.
 4. Open the page, press "Run the check", then "Copy the report". Do this on each device that matters.
@@ -35,7 +35,16 @@ WordPress 7.2 with Twenty Twenty-Five on PHP 8.3, installed from the ZIP by Word
 - Blocked or missing files stop the planner with the reason, and it recovers when they come back
 - Deactivating shows the shortcode text, and deleting leaves nothing
 
-Not tested here: EasyWP itself, its cache, Safari inside WordPress, and other plugins on the site.
+On EasyWP, 2026-12-22, version 0.8.0:
+
+| | Mac, desktop app browser | iPhone, Safari |
+| --- | --- | --- |
+| Files arrive intact | Yes | Yes |
+| Full plan, 448 simulations | 5.7 s, 4 at a time | 7.1 s, 3 at a time |
+| Plan matches the tested one | Yes | Yes |
+| Reference antennas | 10 of 10 | 9 of 10; the last is fixed in 0.8.1 |
+
+EasyWP compresses the script but not the solver file, so a first visit downloads about 340 KB.
 
 ## Build
 

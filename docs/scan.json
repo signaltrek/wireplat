@@ -2099,16 +2099,16 @@
   "id": "off-centre-fed 7.12 MHz wire, one-third 14.15 MHz average",
   "status": "pass",
   "checks": [
-   "average-gain: 0.996",
-   "convergence: impedance 0.3%, gain 0.03 dB, feedline loss 0.00 dB"
+   "average-gain: 0.995",
+   "convergence: impedance 0.4%, gain 0.02 dB, feedline loss 0.00 dB"
   ]
  },
  {
   "id": "off-centre-fed 7.12 MHz wire, one-third, bent 14.15 MHz veryGood",
   "status": "pass",
   "checks": [
-   "average-gain: 0.997",
-   "convergence: impedance 0.3%, gain 0.04 dB, feedline loss 0.01 dB"
+   "average-gain: 0.996",
+   "convergence: impedance 0.3%, gain 0.03 dB, feedline loss 0.01 dB"
   ]
  },
  {
@@ -2627,7 +2627,7 @@
   "id": "delta loop 7.12 MHz, bottom feed 7.12 MHz average",
   "status": "pass",
   "checks": [
-   "average-gain: 1.004",
+   "average-gain: 0.999",
    "convergence: impedance 0.7%, gain 0.01 dB, feedline loss 0.00 dB"
   ]
  },
@@ -2635,8 +2635,8 @@
   "id": "delta loop 7.12 MHz, side feed 7.12 MHz average",
   "status": "pass",
   "checks": [
-   "average-gain: 1.000",
-   "convergence: impedance 0.6%, gain 0.01 dB, feedline loss 0.00 dB"
+   "average-gain: 1.002",
+   "convergence: impedance 0.5%, gain 0.00 dB, feedline loss 0.00 dB"
   ]
  },
  {

@@ -58,6 +58,8 @@ export const TRANSFORMER: Partial<Record<Kind, { ratio: number; lossDb?: number;
 export const RANDOM = [29, 35.5, 41, 58, 71, 84, 107, 119, 148], COUNTERPOISES = [13, 29];
 /** Dipoles with a set length of ladder line between the wire and the coax. ladder is electrical feet. */
 export const MATCHED = [{ name: 'G5RV', wire: [102], ladder: 34.76, lowest: 3.5 }, { name: 'ZS6BKW', wire: [90.3, 91.7, 93.2], ladder: 44.6, lowest: 7 }, { name: 'Half-size G5RV', wire: [51], ladder: 17.38, lowest: 7 }];
+/** Rounds up, but not because of the last digit of a browser's arithmetic. See whole() in model.ts. */
+const roundUp = (v: number) => Math.ceil(Number(v.toFixed(6)));
 const rad = (d: number) => (d * Math.PI) / 180;
 export const isLadder = (id: string) => id.startsWith('w55');
 const inside = (i: Input, x: number, y: number) => x >= MARGIN && y >= MARGIN && x <= i.yard.w - MARGIN && y <= i.yard.d - MARGIN && (!i.yard.shape || (inPoly(i.yard.shape, x, y) && edgeDist(i.yard.shape, x, y) >= MARGIN));
@@ -192,7 +194,7 @@ const legPhrase = ([a, b]: [number, number]) => (a === b ? `${Math.round(a)} ft 
 /** Names the obstacle that actually stops a wire, by lifting one limit at a time and trying again. */
 function whyNot(i: Input, p: Point, legs: string, low: { ft: number; why: string }, fits: (j: Input, q: Point, h: number) => boolean) {
   const h = heightAt(i, p), tryIt = (j: Input, q = p, x = 0) => fits(j, q, h + x), far = 400, shift = <T extends { x: number; y: number }>(q: T): T => ({ ...q, x: q.x + far, y: q.y + far });
-  let fix = ''; for (let to = Math.ceil(h + 1); to <= h + 21 && !fallsOn(i, p, to); to += 2) if (tryIt(i, p, to - h)) { fix = `. It would fit if ${p.name} were about ${to} ft high`; break; } // whole feet, so the height named is one that was tried
+  let fix = ''; for (let to = roundUp(h + 1); to <= h + 21 && !fallsOn(i, p, to); to += 2) if (tryIt(i, p, to - h)) { fix = `. It would fit if ${p.name} were about ${to} ft high`; break; } // whole feet, so the height named is one that was tried
   for (const o of i.obstacles) if (tryIt({ ...i, obstacles: i.obstacles.filter(q => q !== o) })) return `${o.name} is in the way. From ${p.name}, no path for its ${legs} ${o.kind === 'tree' ? `stays ${TREE_GAP} ft clear of its branches` : o.kind === 'building' ? `clears its ${Math.round(o.h)} ft roof by ${ROOF_GAP} ft` : o.kind === 'area' ? 'stays out of it' : `stays its own height plus ${POWER_GAP} ft away from it`}${fix}`;
   if (i.house && tryIt({ ...i, house: null })) return `the house is in the way. From ${p.name}, no path for its ${legs} both stays inside the lot and clears the ${Math.round(i.house.h)} ft roof by ${ROOF_GAP} ft${fix}`;
   if (i.obstacles.length && tryIt({ ...i, house: null, obstacles: [] })) return `${[...(i.house ? ['the house'] : []), ...i.obstacles.map(o => o.name)].join(', ').replace(/, ([^,]*)$/, ' and $1')} leave no clear path from ${p.name} for its ${legs}${fix}`;
@@ -205,12 +207,12 @@ export function generate(i: Input): { candidates: Candidate[]; rejected: Rejecti
   const no = (name: string, reason: string) => { if (!rejected.some(r => r.name === name)) rejected.push({ name, reason: reason[0].toUpperCase() + reason.slice(1) + '.' }); };
   const main = band(i.mainBand), focus = [main, ...bands.filter(b => b !== main).reverse()];
   const add = (c: Omit<Candidate, 'id' | 'lineFt' | 'sections' | 'lineIds' | 'buy' | 'needsWideTuner' | 'effort'>) => {
-    const f = c.feed, run = Math.hypot(f.x - i.entry.x, f.y - i.entry.y) + Math.max(0, f.z - 5), lineFt = Math.ceil((run * 1.1) / 5) * 5, d = c.kind === 'doublet' || (c.kind === 'loop' && isLadder(i.line)), buy: string[] = [], tf = d ? undefined : TRANSFORMER[c.kind];
+    const f = c.feed, run = Math.hypot(f.x - i.entry.x, f.y - i.entry.y) + Math.max(0, f.z - 5), lineFt = roundUp((run * 1.1) / 5) * 5, d = c.kind === 'doublet' || (c.kind === 'loop' && isLadder(i.line)), buy: string[] = [], tf = d ? undefined : TRANSFORMER[c.kind];
     let lineIds: string[], sections: Section[], feet = lineFt;
     if (c.kind === 'matched') {
-      const m = MATCHED.find(q => c.name.startsWith(q.name))!, lad = isLadder(i.line) ? i.line : 'w551', cx = isLadder(i.line) ? i.coax : i.line, drop = Math.round(m.ladder * LINES[lad].vf * 10) / 10, rest = Math.max(10, Math.ceil((run * 1.1 - drop) / 5) * 5); feet = drop + rest;
+      const m = MATCHED.find(q => c.name.startsWith(q.name))!, lad = isLadder(i.line) ? i.line : 'w551', cx = isLadder(i.line) ? i.coax : i.line, drop = Math.round(m.ladder * LINES[lad].vf * 10) / 10, rest = Math.max(10, roundUp((run * 1.1 - drop) / 5) * 5); feet = drop + rest;
       lineIds = [lad, cx]; sections = [{ line: LINES[lad], feet: drop }, { line: LINES[cx], feet: rest }];
-      if (!isLadder(i.line)) { buy.push(`${Math.ceil(drop)} ft of window line`); if (i.lineFt !== null && i.lineFt < rest) buy.push(`${rest - i.lineFt} ft more coax`); } else { if (i.lineFt !== null && i.lineFt < drop) buy.push(`${Math.ceil(drop - i.lineFt)} ft more window line`); if (i.tail < rest) buy.push(`${rest} ft of coax`); }
+      if (!isLadder(i.line)) { buy.push(`${roundUp(drop)} ft of window line`); if (i.lineFt !== null && i.lineFt < rest) buy.push(`${rest - i.lineFt} ft more coax`); } else { if (i.lineFt !== null && i.lineFt < drop) buy.push(`${roundUp(drop - i.lineFt)} ft more window line`); if (i.tail < rest) buy.push(`${rest} ft of coax`); }
     } else if (d) {
       const lad = isLadder(i.line) ? i.line : 'w551', tail = isLadder(i.line) ? Math.min(i.tail, lineFt - 5) : 0;
       lineIds = tail ? [lad, i.coax] : [lad]; sections = [{ line: LINES[lad], feet: lineFt - tail }, ...(tail ? [{ line: LINES[i.coax], feet: tail }] : [])];
@@ -222,7 +224,7 @@ export function generate(i: Input): { candidates: Candidate[]; rejected: Rejecti
     }
     if (tf && !(tf.ratio === 4 ? i.balun : i.own?.includes(tf.ratio))) buy.push(tf.buy);
     if (c.kind === 'random' && i.tuner === 'none') buy.push('an antenna tuner');
-    if (i.wireFt !== null && i.wireFt < c.wireFt * 1.03) buy.push(`${Math.ceil(c.wireFt * 1.03 - i.wireFt)} ft more wire`);
+    if (i.wireFt !== null && i.wireFt < c.wireFt * 1.03) buy.push(`${roundUp(c.wireFt * 1.03 - i.wireFt)} ft more wire`);
     if (buy.length && !i.canBuy) { unbought.push({ kind: c.kind, name: c.name, buy }); return; }
     const ties = c.loop === 'level' ? 0 : c.loop ? 2 : c.path ? (c.second ? 1 : 2) + (c.backIs === 'wire' ? 1 : 0) : (c.kind === 'sloper' ? 1 : c.second || c.kind === 'vertical' ? 0 : 2) + 2 * (c.fan?.length ?? 0);
     out.push({ ...c, id: `${c.kind}-${c.tuned.map(b => b.id).join('.') || Math.round(c.length)}-${c.split.toFixed(2)}-${c.at.name}${c.second ? '-' + c.second.name : ''}-${Math.round(c.apex)}${c.loop ?? ''}`, lineFt: feet, sections, lineIds, buy, needsWideTuner: d, effort: c.supports + 0.5 * ties + 0.5 * c.radials + (d ? 1 : c.kind === 'matched' ? 0.5 : 0) + 0.5 * (c.legs?.filter(l => l.bend !== null).length ?? 0) });
@@ -286,7 +288,7 @@ export function generate(i: Input): { candidates: Candidate[]; rejected: Rejecti
       add({ kind: 'vertical', name: r.topAz === undefined ? vn : `${b.label} inverted-L with raised radials`, tuned: [b], at: p, azimuth: r.az, angle: 0, split: 0.5, radials: r.n, base, topAz: r.topAz, length: q, apex: base + r.up, feed: { x: p.x, y: p.y, z: base }, wireFt: q * (r.n + 1), supports: 1 }); done = true; break;
     }
     if (!done) {
-      const p = pts[0]; if (p) { const need = base + 0.5 + (1 - TOP_SHARE) * q; short = p.h < need ? `even with its top bent over, it needs a support about ${Math.ceil(need)} ft high, and ${p.name} allows ${Math.round(p.h)} ft` : onRoof(i, p.x, p.y) ? `its radials would have to run through the building ${p.name} stands on` : `there is no straight, clear run for its ${Math.round(q)} ft radials ${base.toFixed(0)} ft up on opposite sides of ${p.name}. ${i.obstacles.length ? 'A lot line or something on the lot is' : i.house ? 'The house or a lot line is' : 'The lot lines are'} too close`; }
+      const p = pts[0]; if (p) { const need = base + 0.5 + (1 - TOP_SHARE) * q; short = p.h < need ? `even with its top bent over, it needs a support about ${roundUp(need)} ft high, and ${p.name} allows ${Math.round(p.h)} ft` : onRoof(i, p.x, p.y) ? `its radials would have to run through the building ${p.name} stands on` : `there is no straight, clear run for its ${Math.round(q)} ft radials ${base.toFixed(0)} ft up on opposite sides of ${p.name}. ${i.obstacles.length ? 'A lot line or something on the lot is' : i.house ? 'The house or a lot line is' : 'The lot lines are'} too close`; }
       no(vn, short || none); retry.push({ name: vn, fits: q => !!spokes(q) });
     }
   }
@@ -350,7 +352,7 @@ export function generate(i: Input): { candidates: Candidate[]; rejected: Rejecti
     for (const [p, q] of pairs) { const r = fitSquare(i, p, q, L, low, side); if (r) { loop(b, `${b.label} upright square loop`, 'square', L, r, [p, q]); fits = true; break; } }
     if (!fits) flat.push(b);
   }
-  if (flat.length) { const b = flat.reduce((p, q) => (q.f > p.f ? q : p)), L = (1.025 * wavelength(b.f)) / FT, low = floorFt(i, b), need = low.ft + 0.2 + FLAT * L * 1.03, nm = `Upright full-wave loop${flat.length > 1 ? 's' : ''} for ${flat.map(q => q.id).sort((p, q) => Number(q) - Number(p)).join(', ').replace(/, ([^,]*)$/, ' and $1')} m`; no(nm, !pts.length ? none : pts[0].h < need ? `${flat.length > 1 ? `even for ${b.label}, ` : ''}one needs a support about ${Math.ceil(need)} ft high, and ${pts[0].name} allows ${Math.round(pts[0].h)} ft` : `${flat.length > 1 ? `even for ${b.label}, ` : ''}${whyNot(i, pts[0], `triangle of ${Math.round(L)} ft of wire`, low, (j, q, h) => !!fitDelta(j, q, L, low.ft, side, h))}`); }
+  if (flat.length) { const b = flat.reduce((p, q) => (q.f > p.f ? q : p)), L = (1.025 * wavelength(b.f)) / FT, low = floorFt(i, b), need = low.ft + 0.2 + FLAT * L * 1.03, nm = `Upright full-wave loop${flat.length > 1 ? 's' : ''} for ${flat.map(q => q.id).sort((p, q) => Number(q) - Number(p)).join(', ').replace(/, ([^,]*)$/, ' and $1')} m`; no(nm, !pts.length ? none : pts[0].h < need ? `${flat.length > 1 ? `even for ${b.label}, ` : ''}one needs a support about ${roundUp(need)} ft high, and ${pts[0].name} allows ${Math.round(pts[0].h)} ft` : `${flat.length > 1 ? `even for ${b.label}, ` : ''}${whyNot(i, pts[0], `triangle of ${Math.round(L)} ft of wire`, low, (j, q, h) => !!fitDelta(j, q, L, low.ft, side, h))}`); }
   if (pts.length < 3) { if (pts.length) no('Level full-wave loops', `they need three or four supports, and you have ${pts.length}`); }
   else {
     const sets: Point[][] = []; for (let m = 1; m < 1 << pts.length; m++) { const q = pts.filter((_, k) => m & (1 << k)); if (q.length === 3 || q.length === 4) sets.push(q); } let any = false; const levels = [...new Set([lowest, main])];

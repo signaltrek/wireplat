@@ -1,4 +1,4 @@
-# Validation, version 0.8.0
+# Validation, version 0.8.1
 
 | Test | Result |
 | --- | --- |
@@ -8,6 +8,10 @@
 | Convergence when segments double | 313 pass, 56 pass as "sensitive", 1 fails |
 
 **Sensitive** means impedance moves more than 5% but feedline loss moves less than 0.1 dB. They are long wires near a full-wave feedpoint, and end-fed wires on every band. Show their impedance as approximate. The one failure is a 20/15/10 m fan on 10 m, 0.12 dB against a limit of 0.10. The planner does not count a band that fails.
+
+## The same answer on every device
+
+The hosting check on an iPhone found one delta loop 0.417% away from the reference in 0.8.0. The loop came to exactly 20.5 segments a side, and Safari's square roots and sines differ from Chrome's in about the sixteenth digit, so the two rounded it differently. Both models were sound, and the ranked plan was the same. From 0.8.1 such values are settled at the sixth decimal. A test skews every sine and root by one digit and requires the same segments on all 370 models and the same fit on all seven lots.
 
 ## New antennas in 0.7.0
 

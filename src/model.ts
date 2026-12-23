@@ -11,10 +11,13 @@ export const segLen = (w: Wire) => Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1], 
 export const minHeight = (m: Model) => Math.min(...m.wires.flatMap(w => [w.a[2], w.b[2]]));
 export const maxHeight = (m: Model) => Math.max(...m.wires.flatMap(w => [w.a[2], w.b[2]]));
 
+/** Nearest whole number. Browsers' sines and roots differ in the last digit, so a value on the edge between two
+ *  answers is settled at the sixth decimal. Otherwise two devices could divide the same wire differently. */
+export const whole = (v: number) => Math.round(Number(v.toFixed(6)));
 /** Segments per wavelength. Both must be tried before a result is trusted (gates.ts). */
 export const COARSE = 20, NORMAL = 40, FINE = 80;
 const R14 = awgRadius(14);
-const count = (len: number, f: number, perWl: number, min: number) => Math.max(min, Math.round((len / (C / f)) * perWl));
+const count = (len: number, f: number, perWl: number, min: number) => Math.max(min, whole((len / (C / f)) * perWl));
 const dir = (azDeg: number): [number, number] => [Math.sin((azDeg * Math.PI) / 180), Math.cos((azDeg * Math.PI) / 180)];
 type Common = { f: number; density?: number; radius?: number };
 
@@ -23,7 +26,7 @@ type Common = { f: number; density?: number; radius?: number };
  *  The one-segment feed is as long as the leg segments: a shorter one overstates gain. */
 export function invertedV(p: Common & { length: number; apex: number; angle: number; azimuth?: number }): Model {
   const { f, length, apex, angle, azimuth = 0, density = NORMAL, radius = R14 } = p;
-  const n = count(length / 2, f, density, Math.round(density * 0.4)), feed = length / (2 * n + 1), leg = (length - feed) / 2;
+  const n = count(length / 2, f, density, whole(density * 0.4)), feed = length / (2 * n + 1), leg = (length - feed) / 2;
   const half = (angle * Math.PI) / 360, [ex, ey] = dir(azimuth);
   const at = (s: number, z: number): Vec => [ex * s, ey * s, z];
   const inner = feed / 2, outer = inner + leg * Math.sin(half), zEnd = apex - leg * Math.cos(half);
@@ -46,9 +49,9 @@ export const doublet = (p: Parameters<typeof invertedV>[0]): Model => ({ ...inve
  *  height is all the radiator wire. With top, its last part leaves the mast as a sloping wire: an inverted-L. */
 export function elevatedVertical(p: Common & { height: number; radial: number; base: number; radials?: number; droop?: number; top?: { length: number; az: number; droop: number } }): Model {
   const { f, height, radial, base, radials = 4, droop = 0, top, density = NORMAL, radius = R14 } = p;
-  const up = height - (top?.length ?? 0), d = (droop * Math.PI) / 180, seg = C / f / density, n = Math.max(top ? 5 : 9, Math.round(up / seg)), m = Math.max(5, Math.round(radial / (up / n)));
+  const up = height - (top?.length ?? 0), d = (droop * Math.PI) / 180, seg = C / f / density, n = Math.max(top ? 5 : 9, whole(up / seg)), m = Math.max(5, whole(radial / (up / n)));
   const wires: Wire[] = [{ a: [0, 0, base], b: [0, 0, base + up], segs: n, radius, role: 'driven' }];
-  if (top) { const u = legDir(top.az, top.droop); wires.push({ a: [0, 0, base + up], b: [u[0] * top.length, u[1] * top.length, base + up + u[2] * top.length], segs: Math.max(1, Math.round(top.length / (up / n))), radius, role: 'driven' }); }
+  if (top) { const u = legDir(top.az, top.droop); wires.push({ a: [0, 0, base + up], b: [u[0] * top.length, u[1] * top.length, base + up + u[2] * top.length], segs: Math.max(1, whole(top.length / (up / n))), radius, role: 'driven' }); }
   for (let i = 0; i < radials; i++) {
     const [ex, ey] = dir((360 * i) / radials);
     wires.push({ a: [0, 0, base], b: [ex * radial * Math.cos(d), ey * radial * Math.cos(d), base - radial * Math.sin(d)], segs: m, radius, role: 'radial' });
@@ -68,12 +71,12 @@ export function legPoint(l: Leg, s: number, start: Vec, inner = 0): Vec {
  *  and may bend. split is the first leg's share of the length: 0.5 is centre-fed, 1/3 a typical
  *  off-centre-fed dipole. With equal, opposite, straight legs this is exactly invertedV(). */
 export function bentDipole(p: Common & { length: number; apex: number; legs: [Leg, Leg]; split?: number }): Model {
-  const { f, length: L, apex, legs, split = 0.5, density = NORMAL, radius = R14 } = p, cnt = count(L / 2, f, density, Math.round(density * 0.4)), seg = L / (2 * cnt + 1), inner = seg / 2;
+  const { f, length: L, apex, legs, split = 0.5, density = NORMAL, radius = R14 } = p, cnt = count(L / 2, f, density, whole(density * 0.4)), seg = L / (2 * cnt + 1), inner = seg / 2;
   const [a, b] = legs.map(l => dir(l.az)), d = [a[0] - b[0], a[1] - b[1]], m = Math.hypot(d[0], d[1]) || 1, at = (s: number): Vec => [(d[0] / m) * s, (d[1] / m) * s, apex];
   const wires: Wire[] = [{ a: at(-inner), b: at(inner), segs: 1, radius, role: 'driven' }];
   legs.forEach((l, k) => {
     const start = at(k ? -inner : inner), end = L * (k ? 1 - split : split), cuts = l.bendAt !== null && l.bendAt > inner + seg / 2 && l.bendAt < end - seg / 2 ? [inner, l.bendAt, end] : [inner, end];
-    for (let q = 1; q < cuts.length; q++) wires.push({ a: legPoint(l, cuts[q - 1], start, inner), b: legPoint(l, cuts[q], start, inner), segs: Math.max(1, Math.round((cuts[q] - cuts[q - 1]) / seg)), radius, role: 'driven' });
+    for (let q = 1; q < cuts.length; q++) wires.push({ a: legPoint(l, cuts[q - 1], start, inner), b: legPoint(l, cuts[q], start, inner), segs: Math.max(1, whole((cuts[q] - cuts[q - 1]) / seg)), radius, role: 'driven' });
   });
   return { name: split === 0.5 ? 'bent dipole' : 'off-centre-fed dipole', feed: { wire: 1, seg: 1 }, wires };
 }
@@ -84,11 +87,11 @@ export function bentDipole(p: Common & { length: number; apex: number; legs: [Le
 export function pathModel(p: Common & { name: string; pts: Vec[]; closed?: boolean; feedAt: number; counter?: 'radial' | 'coax' }): Model {
   const { f, name, closed = false, feedAt, density = NORMAL, radius = R14 } = p, pts = closed ? [...p.pts, p.pts[0]] : p.pts;
   const at: number[] = [0]; for (let k = 1; k < pts.length; k++) at.push(at[k - 1] + Math.hypot(...pts[k].map((v, j) => v - pts[k - 1][j])));
-  const L = at[at.length - 1], seg = L / (2 * count(L / 2, f, density, Math.round(density * 0.4)) + 1), inner = seg / 2, wrap = (s: number) => (closed ? ((s % L) + L) % L : s);
+  const L = at[at.length - 1], seg = L / (2 * count(L / 2, f, density, whole(density * 0.4)) + 1), inner = seg / 2, wrap = (s: number) => (closed ? ((s % L) + L) % L : s);
   const point = (s0: number): Vec => { const s = Math.min(L, Math.max(0, wrap(s0))); let k = 1; while (k < at.length - 1 && at[k] < s) k++; const t = (s - at[k - 1]) / (at[k] - at[k - 1]); return pts[k].map((v, j) => pts[k - 1][j] + t * (v - pts[k - 1][j])) as Vec; };
   const wires: Wire[] = [{ a: point(feedAt - inner), b: point(feedAt + inner), segs: 1, radius, role: 'driven' }];
   /** Lay wire from one distance along the path to another, breaking at every corner between. */
-  const lay = (from: number, to: number, role: Wire['role'] = 'driven') => { const d = Math.sign(to - from), stops: number[] = []; for (let turn = -1; turn <= 1; turn++) for (const c of closed ? at.slice(0, -1) : at.slice(1, -1)) { const s = c + (closed ? turn * L : 0); if ((s - from) * d > seg * 0.25 && (to - s) * d > seg * 0.25) stops.push(s); } const cuts = [from, ...[...new Set(stops)].sort((a, b) => (a - b) * d), to]; for (let k = 1; k < cuts.length; k++) wires.push({ a: point(cuts[k - 1]), b: point(cuts[k]), segs: Math.max(1, Math.round(Math.abs(cuts[k] - cuts[k - 1]) / seg)), radius, role }); };
+  const lay = (from: number, to: number, role: Wire['role'] = 'driven') => { const d = Math.sign(to - from), stops: number[] = []; for (let turn = -1; turn <= 1; turn++) for (const c of closed ? at.slice(0, -1) : at.slice(1, -1)) { const s = c + (closed ? turn * L : 0); if ((s - from) * d > seg * 0.25 && (to - s) * d > seg * 0.25) stops.push(s); } const cuts = [from, ...[...new Set(stops)].sort((a, b) => (a - b) * d), to]; for (let k = 1; k < cuts.length; k++) wires.push({ a: point(cuts[k - 1]), b: point(cuts[k]), segs: Math.max(1, whole(Math.abs(cuts[k] - cuts[k - 1]) / seg)), radius, role }); };
   if (closed) { const end = feedAt - inner + L; lay(feedAt + inner, end); wires[wires.length - 1].b = wires[0].a; } else { lay(feedAt + inner, L); lay(feedAt - inner, 0, p.counter ?? 'driven'); }
   return { name, wires, feed: { wire: 1, seg: 1 } };
 }

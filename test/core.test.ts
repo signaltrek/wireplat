@@ -65,3 +65,11 @@ test('a good model returns finite system numbers', async () => {
   const r = await evaluate(density => M.invertedV({ f: 14.1, density, length: 10.2, apex: 12, angle: 120 }), 14.1, G1, [{ line: LINES.rg8x, feet: 60 }], solve);
   assert.equal(r.status, 'pass'); for (const v of [r.peak, r.average, r.best, r.lossDb, r.net]) assert.ok(Number.isFinite(v)); assert.ok(r.best! >= r.average!);
 });
+test('a browser whose sines and roots differ in the last digit builds the same antennas', async () => {
+  // Safari and Chrome do differ there. Before 0.8.1 it changed how one delta loop was divided, and its impedance by 0.4%.
+  const { cases } = await import('../scripts/cases.ts'), { generate, layout } = await import('../src/candidates.ts'), { SCENARIOS } = await import('../src/scenarios.ts'), M = await import('../src/model.ts');
+  const f = new Float64Array(1), u = new BigInt64Array(f.buffer), names = ['sin', 'cos', 'tan', 'atan2', 'asin', 'acos', 'hypot'] as const, real = Object.fromEntries(names.map(n => [n, Math[n]])) as Record<string, (...a: number[]) => number>;
+  const skewed = <T>(seed: number, job: () => T): T => { let s = seed; for (const n of names) (Math as unknown as Record<string, unknown>)[n] = (...a: number[]) => { const v = real[n](...a); if (!v || !Number.isFinite(v)) return v; s = (s * 48271) % 2147483647; f[0] = v; u[0] += BigInt((s % 3) - 1); return f[0]; }; try { return job(); } finally { Object.assign(Math, real); } };
+  const segs = () => cases().flatMap(c => [M.NORMAL, M.FINE].map(d => `${c.id} ${c.make(d).wires.map(w => w.segs).join()}`)), fit = () => SCENARIOS.map(s => generate(structuredClone(s.input))).map(g => [g.candidates.map(c => `${c.name} ${c.lineFt} ${c.buy} ${layout(c).map(w => [w.a.x, w.a.y, w.a.z, w.b.x, w.b.y, w.b.z].map(v => Math.round(v * 20)).join()).length}`), g.rejected, g.moves]);
+  const a = segs(), b = fit(); for (let t = 1; t <= 12; t++) { const x = skewed(t * 7919, segs); x.forEach((v, k) => assert.equal(v, a[k])); assert.deepEqual(skewed(t * 104729, fit), b); }
+});
