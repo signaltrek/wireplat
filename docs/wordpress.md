@@ -1,15 +1,23 @@
 # WordPress plugin
 
-Version 0.9.0 is a test build for one unlisted page. It is the whole planner, packaged to find out whether the hosting delivers it properly.
+Version 0.10.0 is the release candidate: the whole planner on one page.
 
 ## Install
 
-1. In WordPress, go to Plugins, Add Plugin, Upload Plugin, and choose `wireplat-0.9.0.zip`. Install and activate it.
+1. In WordPress, go to Plugins, Add Plugin, Upload Plugin, and choose `wireplat-0.10.0.zip`. Install and activate it.
 2. Make a new page. Add a Shortcode block with `[wireplat]` and a second one with `[wireplat_check]`.
 3. Set the page's visibility to Password protected, so it can be opened on a phone without logging in. Publish it, and leave it out of the menus.
 4. Open the page, press "Run the check", then "Copy the report". Do this on each device that matters.
 
 `[wireplat theme="light"]` or `"dark"` overrides the automatic match to the page background. The page asks search engines to stay away until the shortcode is `[wireplat public="yes"]`.
+
+## Go public
+
+1. Put `[wireplat public="yes"]` on the page and take `[wireplat_check]` off it. Search engines may then list it.
+2. Set the title, the address and the visibility, then add it to the menu.
+3. Clear the site's cache once, and open the page logged out.
+
+To test again later, put `[wireplat_check]` on any private page.
 
 ## Go back
 
