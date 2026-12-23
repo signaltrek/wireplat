@@ -1,11 +1,51 @@
+<p align="center"><img src="docs/images/wireplat-featured.webp" alt="Wireplat logo: a mast with two sloping wires over a green plot of land" width="720"></p>
+
 # Wireplat
 
-Finds which HF antennas fit a property, using real NEC-2 simulation in the visitor's browser.
-For [w5kv.com/wireplat](https://w5kv.com/wireplat/). Status: released. How to use it: `docs/user-guide.md`. How to install it: `docs/wordpress.md`.
+**Which antenna fits your yard?**
 
-![Wireplat logo](docs/images/wireplat-featured.webp)
+Wireplat is an HF antenna planner that runs in your web browser. Draw your lot, add your house, trees and anything that can hold up a wire, and it finds the wire antennas that fit. It simulates them with NEC-2, ranks them, and shows what each one gives up.
 
-## What is here
+There's no account, no Wireplat server and no tracking. Your lot is saved only in your browser, and you can save it to a file to keep or move it.
+
+Made by Johnny Twist, W5KV, with [Claude](https://claude.ai) by Anthropic. I came up with the idea and steered what it covers, how it fits wires to a real yard and how it looks. Claude wrote the code.
+
+**Try it:** [w5kv.com/wireplat](https://w5kv.com/wireplat/)
+
+<p align="center">
+  <img src="docs/images/wireplat-draw-your-lot.webp" alt="An angled corner lot drawn to scale, with a house, mast, trees and garage" width="49%">
+  <img src="docs/images/wireplat-what-fits.webp" alt="Six antennas that fit the lot, ranked" width="49%">
+  <img src="docs/images/wireplat-what-if.webp" alt="Comparing a 40 ft mast with a 50 ft mast" width="49%">
+  <img src="docs/images/wireplat-random-wire-table.webp" alt="The W5KV random wire table" width="49%">
+</p>
+
+## What's inside
+
+- **The plan.** Lots and buildings of any shape, up to four supports, trees, power lines and no-wire areas. Drag things into place or type the numbers.
+- **The antennas.** Dipoles, inverted-Vs, slopers, off-center-fed dipoles, doublets, G5RV and ZS6BKW, fan dipoles, end-fed half-waves, random wires, full-wave loops, and verticals with raised radials.
+- **The results.** Gain at low and high angles, feedline loss, SWR at the radio, build steps, materials, and why the rest did not fit or ranked lower.
+- **What if.** Try a taller mast, other coax or another tuner and see both plans side by side.
+- **How much your guesses matter.** The plan is tried again with heights, wire length and soil a little off.
+- **Random wire table.** Common lengths on every band, with the losses included.
+
+New here? See the [user guide](docs/user-guide.md).
+
+## What it can't tell you
+
+It is a model, best used to compare antennas. Trees, buildings, metal masts and hills are not in the simulation. Ground-mounted verticals, beams, trap antennas and small loops are not ranked. It does not approve a structure, check RF exposure or make an installation safe.
+
+The solver agrees with nec2++ and the original Fortran on 370 test models, within 0.13% impedance and 0.01 dB gain. See [validation](docs/validation.md), [how antennas are ranked](docs/ranking.md) and [accessibility](docs/accessibility.md).
+
+## Privacy
+
+- Nothing you draw or type leaves your browser. All the simulation runs on your device.
+- Your lot is kept in your browser's local storage. A file you save has no address in it unless you typed one.
+
+## WordPress
+
+`npm run build:wp` makes the plugin ZIP. Put `[wireplat]` on a page. See [the WordPress guide](docs/wordpress.md) for installing, going public and going back.
+
+## For developers
 
 - `engine/`: nec2c source, browser patch, build script and the built WebAssembly solver
 - `src/model.ts`: antenna templates and the NEC input writer
@@ -24,44 +64,7 @@ For [w5kv.com/wireplat](https://w5kv.com/wireplat/). Status: released. How to us
 - `test/`: automated tests and reference results
 - `device-test/`: the speed and accuracy page
 
-## New in 1.0.1
-
-- The Wireplat logo and icon
-
-## New in 1.0.0
-
-- First public release: an icon, and one page heading in WordPress
-
-## New in 0.10.0
-
-- Save a lot to a file and open it again, on any device
-- Everything works from the keyboard, and progress and results are announced to screen readers. See `docs/accessibility.md`
-- Corners of a lot or building can be typed, for example from a survey
-- A section on the page explains how it works and where it can be wrong
-
-## New in 0.9.0
-
-- What if: change a support's height, the coax, the feedline or the tuner and see both plans side by side. Any edit to the lot is compared with the last plan too
-- How much could your guesses matter: every listed antenna is tried again with the supports, the wire or the soil a little off
-
-## New in 0.8.1
-
-- Every browser divides a wire the same way, so every device gives the same answer
-- The plan is no longer covered by the WordPress toolbar for a logged-in user
-
-## New in 0.8.0
-
-- A WordPress plugin for testing, with a check that reports how the hosting and the device behave
-- If the solver cannot be loaded, the planner says so instead of finding that nothing fits
-
-## New in 0.7.0
-
-- End-fed half-waves, random wires, fan dipoles, G5RV and ZS6BKW dipoles, and full-wave loops: delta, upright square and level
-- A choice of random wire length, with a 13 or 29 ft counterpoise or just the coax, and a table of common lengths. See `docs/random-wires.md`
-- Every chosen band gets its own antennas, not only the first three
-- Up to four supports, and several simulations at once where the device has the cores
-
-## Commands
+### Commands
 
 Needs Node 22.18 or later. The tests need no other packages.
 
@@ -76,6 +79,12 @@ Needs Node 22.18 or later. The tests need no other packages.
 `node scripts/random-table.ts` rebuilds the random wire table and its page.
 `scripts/exact_ground.py` rebuilds the exact ground values and needs SciPy.
 
+## Credits
+
+- Solver: [nec2c](https://github.com/KJ7LNW/nec2c) by Neoklis Kyriazis, 5B4AZ, with a browser patch from [AntennaSim](https://github.com/EA1FUO/AntennaSim)
+- Random wire lengths: Jack, VE3EED, and W3EDP for the 84 ft wire. See [random wires](docs/random-wires.md)
+- Everything else, with versions and licenses: [THIRD-PARTY.md](THIRD-PARTY.md)
+
 ## License
 
-GPL-3.0-or-later. See `LICENSE` and `THIRD-PARTY.md`.
+Copyright (c) 2026 Johnny Twist, W5KV. Free software under the GPL, version 3 or later. See `LICENSE`.
