@@ -11,6 +11,7 @@
  * License URI:       https://www.gnu.org/licenses/gpl-3.0.html
  *
  * This file only prints a placeholder and loads static files on the page that holds the shortcode.
+ * The one thing on other pages is a line of CSS that puts the icon beside a menu item with the class nav-wireplat.
  * It adds no settings, tables, options, REST routes or scheduled jobs, and it never receives a visitor's data.
  */
 
@@ -47,6 +48,17 @@ function wireplat_check_shortcode( $atts ) {
 	return wireplat_block( 'check', 'check.js', shortcode_atts( array( 'theme' => 'auto' ), $atts, 'wireplat_check' ) );
 }
 add_shortcode( 'wireplat_check', 'wireplat_check_shortcode' );
+
+/** The icon beside a menu item with the class nav-wireplat. */
+function wireplat_menu_icon() {
+	wp_register_style( 'wireplat-nav', false, array(), WIREPLAT_VERSION );
+	wp_enqueue_style( 'wireplat-nav' );
+	wp_add_inline_style(
+		'wireplat-nav',
+		'.nav-wireplat .wp-block-navigation-item__content{white-space:nowrap}.nav-wireplat .wp-block-navigation-item__content::before{content:"";display:inline-block;width:1.2em;height:1.2em;margin-right:.35em;vertical-align:-.22em;background:url("' . esc_url_raw( plugins_url( 'app/icon.svg', __FILE__ ) ) . '") center/contain no-repeat}'
+	);
+}
+add_action( 'wp_enqueue_scripts', 'wireplat_menu_icon' );
 
 /** While testing, ask search engines to leave the page out. */
 function wireplat_robots( $robots ) {

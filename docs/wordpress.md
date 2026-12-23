@@ -1,10 +1,10 @@
 # WordPress plugin
 
-Version 0.10.0 is the release candidate: the whole planner on one page.
+Version 1.0.0 is the first public release: the whole planner on one page.
 
 ## Install
 
-1. In WordPress, go to Plugins, Add Plugin, Upload Plugin, and choose `wireplat-0.10.0.zip`. Install and activate it.
+1. In WordPress, go to Plugins, Add Plugin, Upload Plugin, and choose `wireplat-1.0.0.zip`. Install and activate it.
 2. Make a new page. Add a Shortcode block with `[wireplat]` and a second one with `[wireplat_check]`.
 3. Set the page's visibility to Password protected, so it can be opened on a phone without logging in. Publish it, and leave it out of the menus.
 4. Open the page, press "Run the check", then "Copy the report". Do this on each device that matters.
@@ -14,7 +14,7 @@ Version 0.10.0 is the release candidate: the whole planner on one page.
 ## Go public
 
 1. Put `[wireplat public="yes"]` on the page and take `[wireplat_check]` off it. Search engines may then list it.
-2. Set the title, the address and the visibility, then add it to the menu.
+2. Set the title, the address and the visibility, then add it to the menu. A menu item with the CSS class `nav-wireplat` gets the icon. With the theme's "Page No Title" template, the planner's own name becomes the page heading.
 3. Clear the site's cache once, and open the page logged out.
 
 To test again later, put `[wireplat_check]` on any private page.
@@ -29,7 +29,7 @@ If a new version seems not to appear, clear the site's cache in the hosting dash
 
 ## How it fits into the site
 
-- Files load only on a page that holds one of the shortcodes.
+- Scripts load only on a page that holds one of the shortcodes. Other pages get one line of CSS for the menu icon.
 - The planner lives in a shadow root. The theme's styles cannot reach it, and its styles and element ids cannot reach the theme or other tools.
 - The server delivers static files and nothing else. Every calculation runs in the visitor's browser, and the lot is kept in that browser's local storage.
 - The solver file is fetched only when someone asks for a plan.

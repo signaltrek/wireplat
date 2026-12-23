@@ -1,4 +1,4 @@
-# Validation, version 0.10.0
+# Validation, version 1.0.0
 
 | Test | Result |
 | --- | --- |
