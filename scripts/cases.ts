@@ -36,5 +36,24 @@ export function cases(): Case[] {
     add(`off-centre-fed ${base} MHz wire, ${nm}`, f, 'average', density => M.bentDipole({ f, density, length, split, apex, legs: [leg(0, 30), leg(180, 15)] }));
     if (f !== base) add(`off-centre-fed ${base} MHz wire, ${nm}, bent`, f, 'veryGood', density => M.bentDipole({ f, density, length, split, apex, legs: [leg(0, 30), leg(150, 15, length * (1 - split) * 0.7, 60)] }));
   }
+  // End-fed half waves with a short counterpoise: up and over a support, straight up a slope, and out from a high feed.
+  const at = (az: number, d: number, z: number): M.Vec => [d * Math.sin((az * Math.PI) / 180), d * Math.cos((az * Math.PI) / 180), z];
+  for (const [base, bands] of [[3.7, [3.7, 7.12, 14.15, 28.4]], [7.12, [7.12, 14.15, 21.2, 28.4]], [14.15, [14.15, 28.4]]] as const) for (const f of bands) {
+    const l = wavelength(base), len = 0.485 * l, cp = 0.05 * l, low = Math.max(2.44, 0.035 * l), top = low + 0.2 * l, up = 0.25 * l, run = Math.sqrt(up * up - 0.04 * l * l), rest = len - up;
+    add(`end-fed ${base} MHz wire, over a support`, f, 'average', density => M.pathModel({ f, density, name: 'end-fed', counter: 'radial', feedAt: cp, pts: [at(200, run + cp, low), at(180, run, low), [0, 0, top], at(20, rest * 0.94, top - rest * 0.342)] }));
+    add(`end-fed ${base} MHz wire, one slope`, f, 'poor', density => M.pathModel({ f, density, name: 'end-fed', counter: 'radial', feedAt: cp, pts: [at(180, cp, low), [0, 0, low], at(0, len * 0.8, low + len * 0.6)] }));
+    add(`end-fed ${base} MHz wire, high feed`, f, 'veryGood', density => M.pathModel({ f, density, name: 'end-fed', counter: 'radial', feedAt: cp, pts: [[0, 0, top - cp], [0, 0, top], at(90, len * 0.8, top), at(90, len * 0.8, top - len * 0.2)] }));
+  }
+  // Fan dipoles on each of their own bands and one more.
+  for (const [nm, own, bands] of [['40 and 20 m', [7.12, 14.15], [7.12, 14.15, 28.4]], ['40, 20 and 10 m', [7.12, 14.15, 28.4], [7.12, 14.15, 21.2, 28.4]], ['20, 15 and 10 m', [14.15, 21.2, 28.4], [14.15, 21.2, 28.4]], ['80 and 40 m', [3.7, 7.12], [3.7, 7.12]]] as const) for (const f of bands) for (const turn of [0, 20])
+    add(`fan dipole ${nm}${turn ? ', wires turned apart' : ''}`, f, 'average', density => M.fan({ f, density, apex: Math.max(12.2, 0.2 * wavelength(own[0])), gap: M.fanGap(own[0]) * 0.3048, dipoles: own.map((b, k) => ({ length: 0.48 * wavelength(b), legs: [leg(turn * k, 25 + 12 * k), leg(180 + turn * k, 25 + 12 * k)] as [M.Leg, M.Leg] })) }));
+  // Full-wave loops at their own frequency and on harmonics.
+  for (const [base, bands] of [[7.12, [7.12, 14.15, 21.2, 28.4]], [14.15, [14.15, 28.4]], [28.4, [28.4]]] as const) for (const f of bands) {
+    const L = 1.025 * wavelength(base), low = Math.max(2.44, 0.05 * wavelength(base)), s = L / 3, h = s * Math.sin(Math.PI / 3), q = L / 4;
+    for (const [nm, feedAt] of [['bottom', s * 1.5], ['side', L / 4]] as const) add(`delta loop ${base} MHz, ${nm} feed`, f, 'average', density => M.pathModel({ f, density, name: 'delta loop', closed: true, feedAt, pts: [[0, 0, low + h], [s / 2, 0, low], [-s / 2, 0, low]] }));
+    for (const [nm, feedAt] of [['bottom', 2.5 * q], ['side', 1.5 * q]] as const) add(`square loop ${base} MHz, ${nm} feed`, f, 'veryGood', density => M.pathModel({ f, density, name: 'square loop', closed: true, feedAt, pts: [[-q / 2, 0, low + q], [q / 2, 0, low + q], [q / 2, 0, low], [-q / 2, 0, low]] }));
+    add(`flat triangle loop ${base} MHz`, f, 'average', density => M.pathModel({ f, density, name: 'horizontal loop', closed: true, feedAt: 0, pts: [[0, 0, 12], [s, 0, 10], [s / 2, h, 8]] }));
+    add(`flat four-sided loop ${base} MHz`, f, 'average', density => M.pathModel({ f, density, name: 'horizontal loop', closed: true, feedAt: 0, pts: [[0, 0, 12], [1.2 * q, 0, 10], [1.2 * q, 0.8 * q, 9], [0, 0.8 * q, 11]] }));
+  }
   return out;
 }

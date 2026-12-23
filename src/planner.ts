@@ -1,6 +1,6 @@
 /** Screens, tunes, checks and ranks candidates. Deterministic: same input, same answer. */
 import * as M from './model.ts'; import * as G from './gates.ts'; import { evaluate, chain, isRun, type Solve } from './evaluate.ts'; import { band, type Band } from './bands.ts'; import { GROUNDS } from './data.ts'; import { swr } from './line.ts'; import { db, undb } from './units.ts'; import type { NecResult, Z, GainPoint } from './nec-output.ts';
-import { generate, buildModel, groundOf, mineCandidate, fallsOn, penned, lineDist, POWER_GAP, type Candidate, type Input, type Rejection, type Weights, type Move } from './candidates.ts';
+import { generate, buildModel, MATCHED, TRANSFORMER, groundOf, mineCandidate, fallsOn, penned, lineDist, POWER_GAP, type Candidate, type Input, type Rejection, type Weights, type Move } from './candidates.ts';
 export type Match = 'direct' | 'tuner' | 'hard' | 'no';
 export type BandResult = {
   band: Band; covered: boolean; match: Match; z: Z; zStation: Z; swr: number; lossDb: number; /** Loss in each length of line, antenna end first. */ parts: number[]; /** Highest RMS voltage on each, for 1 W. */ volts: number[];
@@ -14,7 +14,7 @@ export type Pick = Assessed & { score: Score; titles: string[]; why: string[]; t
 export type Plan = { picks: Pick[]; /** The antenna already up, checked the same way but never ranked. */
   mine: Assessed | null; /** fits: it works here but ranked lower. */
   others: (Rejection & { fits: boolean })[]; notices: string[]; moves: Move[]; simulations: number; considered: number };
-export const LIMITS = { directSwr: 2, internalSwr: 3, wideSwr: 10, hardSwr: 100, maxLossDb: 3, fullScaleDb: 8, picks: 5 };
+export const LIMITS = { directSwr: 2, internalSwr: 3, wideSwr: 10, hardSwr: 100, maxLossDb: 3, fullScaleDb: 8, picks: 6 };
 export const CRITERIA: { id: keyof Weights; label: string; help: string }[] = [
   { id: 'coverage', label: 'Band coverage', help: 'Share of your bands it works on. Your main band counts double.' },
   { id: 'performance', label: 'Signal', help: 'Gain for your goal after line loss, compared with the best antenna on each band.' },
@@ -42,40 +42,67 @@ function judge(c: Candidate, i: Input, b: Band, r: NecResult): BandResult {
 export type Progress = (p: { stage: string; done: number; total: number }) => void;
 export class Cancelled extends Error {}
 export class Planner {
-  simulations = 0; private cache = new Map<string, NecResult>(); private assessed: Assessed[] = []; private rejected: Rejection[] = []; private moves: Move[] = []; private raw: Solve; private input!: Input; private stop = false; private mine: Assessed | null = null; private mineError = '';
-  constructor(solve: Solve) { this.raw = solve; }
+  simulations = 0; private cache = new Map<string, NecResult>(); private assessed: Assessed[] = []; private rejected: Rejection[] = []; private moves: Move[] = []; private raw: Solve; private input!: Input; private stop = false; private mine: Assessed | null = null; private mineError = ''; /** Random wires that work on none of the bands. */ private dud: string[] = []; private lanes: number; private going = new Map<string, Promise<NecResult>>();
+  /** lanes is how many simulations the solver can run at once. The answer does not depend on it. */
+  constructor(solve: Solve, lanes = 1) { this.raw = solve; this.lanes = lanes; }
   cancel() { this.stop = true; }
   private solve: Solve = async deck => {
     if (this.stop) throw new Cancelled(); const hit = this.cache.get(deck); if (hit) return hit;
-    this.simulations++; const r = await this.raw(deck); if (this.cache.size > 600) this.cache.clear(); this.cache.set(deck, r); return r;
+    const same = this.going.get(deck); if (same) return same; this.simulations++;
+    const job = this.raw(deck).then(r => { if (this.cache.size > 600) this.cache.delete(this.cache.keys().next().value!); this.cache.set(deck, r); return r; }).finally(() => this.going.delete(deck)); this.going.set(deck, job); return job;
   };
+  /** Runs jobs side by side and hands back their results in order. After an error no new job starts, and the ones under way are waited for. */
+  private async each<T, R>(items: T[], job: (x: T, k: number) => Promise<R>): Promise<R[]> {
+    const out: R[] = []; let next = 0, bad: { e: unknown } | null = null;
+    await Promise.all(Array.from({ length: Math.min(this.lanes, items.length) }, async () => { while (next < items.length && !bad) { const k = next++; try { out[k] = await job(items[k], k); } catch (e) { bad ??= { e }; } } }));
+    if (bad) throw (bad as { e: unknown }).e; return out;
+  }
   private deck(c: Candidate, length: number, b: Band, density = M.NORMAL, pattern = true) { return M.deck(buildModel(c, b.f, density, length), { ground: groundOf(this.input), freqs: { start: b.f }, pattern: pattern ? M.UPPER : null }); }
-  /** Finds the wire length: resonance for single-band antennas, best overall match for off-centre-fed ones. */
-  private async tune(c: Candidate): Promise<number> {
-    if (c.kind === 'ocf') return this.tuneOcf(c); const b = c.tuned[0]; if (!b) return c.length;
+  /** Finds the wire length: resonance for single-band antennas and fans, best overall match for those that work on harmonics. */
+  private async tune(c: Candidate): Promise<{ c: Candidate; length: number }> {
+    const as = (length: number) => ({ c, length });
+    if (c.kind === 'ocf') return as(await this.tuneMatch(c, [0.985, 1, 1.015, 1.03])); if (c.kind === 'endfed') return as(await this.tuneMatch(c, [0.98, 0.99, 1, 1.012])); if (c.kind === 'fan') return this.tuneFan(c); if (c.kind === 'matched') return this.tuneMatched(c);
+    const b = c.tuned[0]; if (!b || c.needsWideTuner) return as(c.length); return as(await this.resonate(c.length, async len => (await this.solve(this.deck(c, len, b, M.NORMAL, false))).points[0].z.x));
+  }
+  private async resonate(start: number, x: (len: number) => Promise<number>): Promise<number> {
     // Bounded secant search for zero reactance: at most six solves, never far from a half wave.
-    const x = async (len: number) => (await this.solve(this.deck(c, len, b, M.NORMAL, false))).points[0].z.x, lo = c.length * 0.93, hi = c.length * 1.07; let a = c.length, q = a * 1.015, xa = await x(a), xq = await x(q);
+    const lo = start * 0.93, hi = start * 1.07; let a = start, q = a * 1.015, xa = await x(a), xq = await x(q);
     for (let n = 0; n < 4 && Math.abs(xq) > 1; n++) { const next = Math.min(hi, Math.max(lo, q - (xq * (q - a)) / (xq - xa || 1e-9))); if (Math.abs(next - q) < 1e-4) break; a = q; xa = xq; q = next; xq = await x(q); }
     return Math.abs(xq) < Math.abs(xa) ? q : a;
   }
   /** Four trial lengths; keeps the one with the lowest weighted SWR at the radio over the wanted bands. */
-  private async tuneOcf(c: Candidate): Promise<number> {
+  private async tuneMatch(c: Candidate, factors: number[]): Promise<number> {
     const i = this.input; let best = c.length, cost = Infinity;
-    for (const k of [0.985, 1, 1.015, 1.03]) { let sum = 0; for (const id of i.bands) { const b = band(id), z = (await this.solve(this.deck(c, c.length * k, b, M.NORMAL, false))).points[0].z; sum += weightOf(i, b) * Math.min(6, swr(chain(z, b.f, c.sections).zIn)); } if (sum < cost - 1e-6) { cost = sum; best = c.length * k; } }
+    for (const k of factors) { let sum = 0; for (const id of i.bands) { const b = band(id), z = (await this.solve(this.deck(c, c.length * k, b, M.NORMAL, false))).points[0].z; sum += weightOf(i, b) * Math.min(6, swr(chain(z, b.f, c.sections).zIn)); } if (sum < cost - 1e-6) { cost = sum; best = c.length * k; } }
+    return best;
+  }
+  /** Each wire of a fan in turn, longest first, then all again because they affect each other a little. */
+  private async tuneFan(c: Candidate): Promise<{ c: Candidate; length: number }> {
+    let L = c.length, fan = c.fan!; const x = async (d: Candidate, len: number, b: Band) => (await this.solve(this.deck(d, len, b, M.NORMAL, false))).points[0].z.x;
+    for (let round = 0; round < 2; round++) { L = await this.resonate(L, len => x({ ...c, fan }, len, c.tuned[0])); for (let k = 0; k < fan.length; k++) { const at = (len: number) => fan.map((d, q) => (q === k ? { ...d, length: len } : d)); fan = at(await this.resonate(fan[k].length, len => x({ ...c, fan: at(len) }, L, fan[k].band))); } }
+    return { c: { ...c, fan }, length: L };
+  }
+  /** Published wire lengths, each with the ladder line a little shorter and longer. The line needs no simulation. */
+  private async tuneMatched(c: Candidate): Promise<{ c: Candidate; length: number }> {
+    const i = this.input, lad = c.sections[0]; if (!isRun(lad)) return { c, length: c.length }; let best = { c, length: c.length }, cost = Infinity;
+    for (const length of MATCHED.find(m => c.name.startsWith(m.name))!.wire) {
+      const zs: Z[] = []; for (const id of i.bands) zs.push((await this.solve(this.deck(c, length, band(id), M.NORMAL, false))).points[0].z);
+      for (const k of [1, 0.98, 1.02, 0.96, 1.04]) { const feet = Math.round(lad.feet * k * 10) / 10, sections = [{ ...lad, feet }, ...c.sections.slice(1)], sum = i.bands.reduce((t, id, q) => t + weightOf(i, band(id)) * Math.min(6, swr(chain(zs[q], band(id).f, sections).zIn)), 0); if (sum < cost - 1e-6) { cost = sum; best = { c: { ...c, sections, lineFt: c.lineFt - lad.feet + feet }, length }; } }
+    }
     return best;
   }
   async run(i: Input, progress: Progress = () => {}): Promise<Plan> {
     this.input = i; this.stop = false; this.simulations = 0; const g = generate(i); this.rejected = g.rejected; this.moves = g.moves; this.assessed = [];
     const bands = i.bands.map(band);
-    for (const [n, c] of g.candidates.entries()) {
-      progress({ stage: `Trying ${c.name}`, done: n, total: g.candidates.length + 3 });
+    let done = 0;
+    const tried = await this.each(g.candidates, async (first): Promise<Assessed | Rejection> => {
       try {
-        const length = await this.tune(c), rs: BandResult[] = [];
+        const { c, length } = await this.tune(first), rs: BandResult[] = [];
         for (const b of bands) if (G.geometryChecks(buildModel(c, b.f, M.NORMAL, length), b.f, groundOf(i)).every(k => k.ok)) rs.push(judge(c, i, b, await this.solve(this.deck(c, length, b))));
-        const a: Assessed = { c, length, bands: rs, refined: false };
-        if (!rs.some(r => r.covered)) this.rejected.push({ name: c.name, reason: noBand(rs, i) }); else this.assessed.push(a);
-      } catch (e) { if (e instanceof Cancelled) throw e; this.rejected.push({ name: c.name, reason: `The simulation failed: ${(e as Error).message}.` }); }
-    }
+        return rs.some(r => r.covered) ? { c, length, bands: rs, refined: false } : { name: c.name, reason: noBand(rs, i, c) };
+      } catch (e) { if (e instanceof Cancelled) throw e; return { name: first.name, reason: `The simulation failed: ${(e as Error).message}.` }; } finally { progress({ stage: `Tried ${first.name}`, done: ++done, total: g.candidates.length + 3 }); }
+    });
+    for (const t of tried) if ('c' in t) this.assessed.push(t); else this.rejected.push(t); this.dud = g.candidates.filter((c, k) => c.kind === 'random' && !('c' in tried[k])).map(c => c.name);
     this.mine = null; this.mineError = '';
     if (i.mine) {
       progress({ stage: 'Simulating the antenna you have', done: g.candidates.length, total: g.candidates.length + 3 });
@@ -91,17 +118,16 @@ export class Planner {
   }
   /** Full numerical checks, other ground types and an SWR sweep. Results replace the screening values. */
   private async refine(a: Assessed) {
-    const { c, length } = a, i = this.input, out: BandResult[] = []; let failed = '';
-    for (const r of a.bands) {
-      if (!r.covered) { out.push(r); continue; }
+    const { c, length } = a, i = this.input, checked = await this.each(a.bands, async (r): Promise<BandResult> => {
+      if (!r.covered) return r;
       const b = r.band, make = (d: number) => buildModel(c, b.f, d, length), e = await evaluate(make, b.f, groundOf(i), c.sections, this.solve);
       if (this.stop) throw new Cancelled();
-      if (e.status === 'fail') { failed = e.checks.filter(k => !k.ok).map(k => k.detail).join(', '); out.push({ ...r, covered: false, match: 'no', status: 'fail', checks: e.checks }); continue; }
+      if (e.status === 'fail') return { ...r, covered: false, match: 'no', status: 'fail', checks: e.checks };
       const v = judge(c, i, b, e.result!), nets = [v.net];
       for (const g of ['veryPoor', 'veryGood']) { const q = await this.solve(M.deck(make(M.NORMAL), { ground: GROUNDS[g], freqs: { start: b.f }, pattern: M.UPPER })); nets.push(judge(c, i, b, q).net); }
       const n = 11, sw = await this.solve(M.deck(make(M.NORMAL), { ground: groundOf(i), freqs: { start: b.lo, step: Number(((b.hi - b.lo) / (n - 1)).toFixed(6)), count: n } }));
-      out.push({ ...v, status: e.status, checks: e.checks, pattern: e.result!.pattern, range: [Math.min(...nets), Math.max(...nets)], sweep: sw.points.map(p => ({ f: p.f, swr: swr(chain(p.z, p.f, c.sections).zIn) })), deck: this.deck(c, length, b) });
-    }
+      return { ...v, status: e.status, checks: e.checks, pattern: e.result!.pattern, range: [Math.min(...nets), Math.max(...nets)], sweep: sw.points.map(p => ({ f: p.f, swr: swr(chain(p.z, p.f, c.sections).zIn) })), deck: this.deck(c, length, b) };
+    }), out = checked, failed = out.filter(r => r.status === 'fail').at(-1)?.checks?.filter(k => !k.ok).map(k => k.detail).join(', ') ?? '';
     a.bands = out; a.refined = true; if (!out.some(r => r.covered)) a.failed = `It did not pass the accuracy checks (${failed})`;
   }
   /** Re-ranks without repeating finished work, so weights can change freely. */
@@ -109,11 +135,13 @@ export class Planner {
     this.stop = false; let top: (Assessed & { score: Score })[] = [];
     for (let round = 0; round < 6; round++) {
       top = choose(this.live(), this.input, w); const todo = top.filter(a => !a.refined); if (!todo.length) break;
-      for (const [k, t] of todo.entries()) { progress({ stage: `Checking ${t.c.name}`, done: k, total: todo.length }); await this.refine(this.assessed.find(a => a.c === t.c)!); }
+      let n = 0; progress({ stage: `Checking the best ${todo.length > 1 ? todo.length : 'one'}`, done: 0, total: todo.length }); await this.each(todo, async t => { await this.refine(this.assessed.find(a => a.c === t.c)!); progress({ stage: `Checked ${t.c.name}`, done: ++n, total: todo.length }); });
     }
     const picks = explain(top.filter(t => t.refined), this.input), ids = new Set(picks.map(p => p.c));
-    const others = [...this.rejected, ...this.assessed.filter(a => a.failed).map(a => ({ name: a.c.name, reason: a.failed! + '.' }))].map(o => ({ ...o, fits: false })), named = new Set([...picks.map(p => p.c.name)]);
-    for (const a of score(this.live(), this.input, w)) if (!ids.has(a.c) && !named.has(a.c.name)) { named.add(a.c.name); others.push({ name: a.c.name, reason: lowerReason(a, picks, w, this.input), fits: true }); }
+    const duds = this.rejected.filter(r => this.dud.includes(r.name)), others = [...this.rejected.filter(r => !duds.includes(r)), ...(duds.length > 2 ? [{ name: `Random wires: ${duds.length} other combinations`, reason: `As hung here, none gives a match your radio can use on any of your bands. The closest: ${duds[0].name}. ${duds[0].reason}` }] : duds), ...this.assessed.filter(a => a.failed).map(a => ({ name: a.c.name, reason: a.failed! + '.' }))].map(o => ({ ...o, fits: false })), named = new Set([...picks.map(p => p.c.name)]);
+    const ranked = score(this.live(), this.input, w), wires = ranked.filter(a => a.c.kind === 'random' && !ids.has(a.c));
+    if (wires.length > 2) { const a = wires[0]; others.push({ name: `Random wires: ${wires.length} other combinations`, reason: `The best of them is the ${a.c.name}. ${lowerReason(a, picks, w, this.input)}`, fits: true }); for (const q of wires) named.add(q.c.name); }
+    for (const a of ranked) if (!ids.has(a.c) && !named.has(a.c.name)) { named.add(a.c.name); others.push({ name: a.c.name, reason: lowerReason(a, picks, w, this.input), fits: true }); }
     return { picks, mine: this.mine, others: others.filter((o, k) => others.findIndex(q => q.name === o.name) === k), notices: [...notices(picks, this.input), ...this.mineNotices(picks)], moves: this.moves, simulations: this.simulations, considered: this.assessed.length + this.rejected.length };
   }
   private mineNotices(picks: Pick[]): string[] {
@@ -137,7 +165,7 @@ export function score(list: Assessed[], i: Input, w: Weights): (Assessed & { sco
   }).sort((a, b) => b.score.total - a.score.total || (a.c.id < b.c.id ? -1 : 1));
 }
 /** Antennas alike enough that only the best one is listed. */
-const family = (a: Assessed) => a.c.kind === 'doublet' || a.c.kind === 'ocf' ? a.c.kind : a.c.kind + a.c.tuned.map(b => b.id);
+const family = (a: Assessed) => ['doublet', 'ocf', 'endfed', 'random', 'fan', 'matched'].includes(a.c.kind) ? a.c.kind : a.c.loop === 'level' ? 'level loop' : (['vee', 'dipole', 'sloper'].includes(a.c.kind) ? 'half-wave' : a.c.kind) + a.c.tuned.map(b => b.id);
 /** Best by score, but always keep the strongest signal on the main band and skip near-duplicates. */
 function choose(list: Assessed[], i: Input, w: Weights) {
   const s = score(list, i, w), key = family, out: typeof s = [];
@@ -146,6 +174,8 @@ function choose(list: Assessed[], i: Input, w: Weights) {
   const fresh = (a: Assessed) => !out.some(o => key(o) === key(a)), useful = (a: Assessed) => on(a, i.mainBand) || covered(a).length * 2 >= i.bands.length;
   for (const a of s) { if (out.length === LIMITS.picks) break; if (useful(a) && fresh(a)) out.push(a); }
   for (const a of s) { if (out.length >= 3) break; if (fresh(a)) out.push(a); }
+  // A random wire length the user asked for is always shown if it works at all.
+  const asked = typeof i.random?.length === 'number' ? s.find(a => a.c.kind === 'random') : undefined; if (asked && !out.some(o => o.c.kind === 'random')) { if (out.length >= LIMITS.picks) out.pop(); out.push(asked); }
   if (strong && !out.includes(strong) && on(strong, i.mainBand)!.net > Math.max(...out.map(o => on(o, i.mainBand)?.net ?? -99)) + 0.5) { if (out.length === LIMITS.picks) out.pop(); out.push(strong); }
   return out;
 }
@@ -161,14 +191,14 @@ export function voltWarnings(a: Assessed, watts: number): string[] {
   });
 }
 /** Why a band does not count, in one clause. */
-export function notCounted(r: BandResult) {
-  if (r.status === 'fail') return 'the model failed its accuracy checks'; if (r.lossDb > LIMITS.maxLossDb) return `the feedline would lose ${r.lossDb.toFixed(1)} dB, more than half the power`;
+export function notCounted(r: BandResult, c?: Candidate) {
+  if (r.status === 'fail') return 'the model failed its accuracy checks'; if (r.lossDb > LIMITS.maxLossDb) return `the feedline${c && TRANSFORMER[c.kind]?.lossDb ? ' and transformer' : ''} would lose ${r.lossDb.toFixed(1)} dB, more than half the power`;
   if (r.swr > LIMITS.wideSwr && r.swr <= LIMITS.hardSwr && r.zStation.r < 2) return `the tuner would see only ${r.zStation.r.toFixed(1)} ohms of resistance, too low to match without heavy loss. A different line length may fix that`;
   return `SWR at the tuner or radio would be ${r.swr > 99 ? 'over 99' : r.swr.toFixed(1)}:1, more than yours can match`;
 }
-function noBand(rs: BandResult[], i: Input) {
+function noBand(rs: BandResult[], i: Input, c: Candidate) {
   if (!rs.length) return 'It would sit too low for the model to be trusted.'; const r = rs.reduce((a, b) => (b.swr < a.swr ? b : a));
-  const t = notCounted(r); return `On its best band, ${r.band.label}, ${t}.`;
+  const t = notCounted(r, c); return `On its best band, ${r.band.label}, ${t}.`;
 }
 const covered = (a: Assessed) => a.bands.filter(r => r.covered);
 /** Why a working antenna is not in the list, against the listed one of the same type if there is one. */
@@ -193,7 +223,7 @@ function explain(p: (Assessed & { score: Score })[], i: Input): Pick[] {
   const main = band(i.mainBand);
   title(`Strongest modeled ${goalName[i.goal]} signal on ${main.label}`, a => on(a, main.id)?.net ?? -99, 0.5);
   title('Covers the most bands', a => covered(a).length, 1); title('Simplest to put up', a => -a.c.effort, 0.5); title('Least to buy', a => -a.c.buy.length, 1); title('Least wire in the air', a => -a.c.wireFt, 5);
-  for (const a of out) { if (covered(a).length > 1) a.titles.push('Changes bands from the radio'); if (!a.titles.length) a.titles.push(covered(a).length === 1 ? `Single band, nothing to adjust` : 'Another way to do it'); }
+  for (const a of out) { if (covered(a).length > 1) a.titles.push('Changes bands from the radio'); if (!a.titles.length) a.titles.push(covered(a).length === 1 && covered(a)[0].match === 'direct' ? `Single band, nothing to adjust` : 'Another way to do it'); }
   const topOn = (id: string) => Math.max(...out.map(a => on(a, id)?.net ?? -99));
   for (const a of out) {
     const c = a.c, cov = covered(a), miss = a.bands.filter(r => !r.covered).map(r => r.band.label), m = on(a, main.id), hard = cov.filter(r => r.match === 'hard').map(r => r.band.label), tun = cov.filter(r => r.match === 'tuner').map(r => r.band.label);
@@ -211,10 +241,20 @@ function explain(p: (Assessed & { score: Score })[], i: Input): Pick[] {
       const turn = Math.abs(c.legs[0].az - c.legs[1].az), plan = Math.min(turn, 360 - turn); if (plan < 160) a.tradeoffs.push(`Its legs make a corner instead of a straight line, to fit your lot.`);
     }
     if (c.legs?.some(l => l.bend !== null)) a.tradeoffs.push('Its ends are bent to fit. The ends radiate least, so this usually costs little, but trimming takes more patience.');
+    if (c.kind === 'endfed' || c.kind === 'random') {
+      const v = Math.max(...cov.map(r => Math.hypot(r.z.r, r.z.x) * Math.sqrt(i.watts / r.z.r))), hot = Number(v.toPrecision(2));
+      a.tradeoffs.push(c.backIs === 'coax' ? `With no counterpoise, the outside of your coax is part of the antenna. The model runs it straight to the station, ${Math.round(c.back!)} ft at ${Math.round(c.feed.z)} ft high. Any other route, or coax lying on the ground, changes the match and usually costs signal.` : `End-fed wires depend on what the current returns through. The model gives it a ${Math.round(c.back!)} ft counterpoise and assumes a good choke keeps it off the coax. Without that choke, expect different SWR.`);
+      if (c.backIs === 'coax') a.tradeoffs.push('Current on the coax can bring noise and RF into the station. A choke where the coax reaches the station helps.');
+      a.tradeoffs.push(`Up to about ${hot} V RMS where the wire meets the transformer at ${Math.round(i.watts)} W. Mount it out of reach. The ${TRANSFORMER[c.kind]!.ratio}:1 transformer is assumed to lose ${TRANSFORMER[c.kind]!.lossDb} dB into the load it is made for, and more on bands where the wire's impedance is higher.`);
+    }
+    if (c.kind === 'fan') a.tradeoffs.push('Its wires affect each other, so trimming one shifts the others. Expect a few rounds, longest wire first.');
+    if (c.kind === 'matched') { const q = c.sections[0], drop = isRun(q) ? q.feet : 0, room = c.feed.z - i.clearance; a.tradeoffs.push(`The ladder line is part of the design: ${drop.toFixed(1)} ft, no more and no less.${drop > room ? ` It is longer than the ${Math.round(room)} ft it can hang, so the last ${Math.ceil(drop - room)} ft must run off to one side, clear of metal and the ground.` : ''}`); }
+    if (c.loop === 'delta' || c.loop === 'square') a.why.push(i.goal === 'dx' ? 'Fed on its side, which sends more of the power low.' : 'Fed at the bottom, which sends more of the power up for closer stations.');
+    if (c.loop && !c.needsWideTuner) a.tradeoffs.push('The 2:1 balun is modeled as perfect.');
     if (c.kind === 'ocf') a.tradeoffs.push('Off-center feed tends to put current on the coax. It needs a good choke, and the model assumes that choke works.');
     if (c.topAz !== undefined) a.tradeoffs.push(`${c.at.name} is too short for a straight ${Math.round(c.length)} ft vertical, so its top slopes away. The numbers here include that.`);
     if (c.kind === 'vertical') a.tradeoffs.push(`Its ${c.radials} radials stay in the air at ${c.base.toFixed(0)} ft, across the yard.`);
-    const lossy = cov.filter(r => r.lossDb >= 1.5); if (lossy.length) a.tradeoffs.push(`Feedline loses ${list(lossy.map(r => `${r.lossDb.toFixed(1)} dB on ${r.band.label}`))}.`);
+    const lossy = cov.filter(r => r.lossDb >= 1.5); if (lossy.length) a.tradeoffs.push(`${TRANSFORMER[c.kind]?.lossDb ? 'Feedline and transformer lose' : 'Feedline loses'} ${list(lossy.map(r => `${r.lossDb.toFixed(1)} dB on ${r.band.label}`))}.`);
     const wide = cov.filter(r => r.range && r.range[1] - r.range[0] >= 2.5); if (wide.length) a.tradeoffs.push(`Depends on your soil: up to ${Math.max(...wide.map(r => r.range![1] - r.range![0])).toFixed(1)} dB between very poor and very good ground.`);
     const narrow = cov.filter(r => r.match === 'direct' && r.sweep && r.sweep.some(s => s.swr > 3)); if (narrow.length) a.tradeoffs.push(`Does not cover all of ${list(narrow.map(r => r.band.label))} without retuning.`);
   }
@@ -240,7 +280,7 @@ function notices(p: Pick[], i: Input): string[] {
 }
 /** For a doublet, a different line length can be far easier to match. Pure line math, no simulation. */
 export function lineTip(a: Assessed): { feet: number; worst: number; now: number } | null {
-  if (a.c.kind !== 'doublet') return null; const bs = covered(a), worst = (x: number) => Math.max(...bs.map(r => swr(chain(r.z, r.band.f, a.c.sections.map((s, k) => (k || !isRun(s) ? s : { ...s, feet: s.feet + x }))).zIn)));
+  if (!a.c.needsWideTuner) return null; const bs = covered(a), worst = (x: number) => Math.max(...bs.map(r => swr(chain(r.z, r.band.f, a.c.sections.map((s, k) => (k || !isRun(s) ? s : { ...s, feet: s.feet + x }))).zIn)));
   const now = worst(0); let best = { x: 0, w: now }; for (let x = 2; x <= 40; x += 2) { const w = worst(x); if (w < best.w * 0.9) best = { x, w }; }
   return now > LIMITS.wideSwr && best.w < now / 1.8 ? { feet: a.c.sections.filter(isRun)[0].feet + best.x, worst: best.w, now } : null;
 }

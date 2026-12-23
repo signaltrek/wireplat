@@ -15,20 +15,30 @@ export type Input = {
   yard: { w: number; d: number; shape?: Corner[] }; house: House | null; obstacles: Obstacle[]; mine: Mine | null; points: Point[]; entry: { x: number; y: number }; heightLimit: number;
   bands: string[]; mainBand: string; goal: Goal; bearing: number | null; ground: string;
   line: string; lineFt: number | null; tail: number; /** Coax used after ladder line, and for coax-fed antennas when the line on hand is ladder. */ coax: string; watts: number; tuner: 'none' | 'internal' | 'wide'; balun: boolean; wireFt: number | null; canBuy: boolean; clearance: number; weights: Weights;
+  /** Random wires: try the common lengths, use one length in feet, or leave them out; and what the current returns through. */
+  random?: { length: 'any' | 'none' | number; back: 'any' | 'coax' | number }; /** Transformers on hand besides the 4:1, by ratio. */ own?: number[];
 };
-export type Kind = 'dipole' | 'sloper' | 'vee' | 'ocf' | 'doublet' | 'vertical';
+export type Kind = 'dipole' | 'sloper' | 'vee' | 'ocf' | 'doublet' | 'vertical' | 'endfed' | 'random' | 'fan' | 'matched' | 'loop';
 export type P3 = { x: number; y: number; z: number };
 export type Candidate = {
-  id: string; kind: Kind; name: string; tuned: Band[]; at: Point; second?: Point; azimuth: number;
+  id: string; kind: Kind; name: string; tuned: Band[]; at: Point; second?: Point; /** Supports beyond the first two. */ rest?: Point[]; azimuth: number;
   /** Angle between the legs in space, or the slope of a sloping dipole. */
   angle: number; legs?: [M.Leg, M.Leg]; // leg distances in feet
   /** First leg's share of the wire: 0.5 when centre-fed. */
   split: number; radials: number; base: number;
   /** Bearing of the sloping top wire when a vertical is too tall for its support (inverted-L). */
   topAz?: number;
+  /** Shapes that are not two legs from a feedpoint: every corner of the wire, in yard feet, for a given length. */
+  path?: (length: number) => Path; /** Feet of counterpoise wire, or of coax doing that job, ahead of an end feed. */ back?: number; backIs?: 'wire' | 'coax';
+  /** The shorter dipoles of a fan, longest first. The main legs belong to the longest. */
+  fan?: { band: Band; length: number; legs: [M.Leg, M.Leg] }[];
+  /** Upright delta, upright rectangle, or level loop. */
+  loop?: 'delta' | 'square' | 'level';
   /** Feet, tip to tip, or the vertical's radiator height. */
   length: number; apex: number; feed: P3; lineFt: number; sections: Section[]; lineIds: string[]; needsWideTuner: boolean; buy: string[]; wireFt: number; supports: number; effort: number;
 };
+/** feedAt is feet along the wire from the first corner. */
+export type Path = { pts: P3[]; closed: boolean; feedAt: number };
 export type Rejection = { name: string; reason: string };
 /** Shifting one support so that antennas which do not fit now would. */
 export type Move = { support: string; x: number; y: number; feet: number; toward: string; unlocks: string[] };
@@ -41,6 +51,13 @@ export const ROOF_GAP = 4;
 export const TREE_GAP = 2, POWER_GAP = 10;
 /** Off-centre feed positions worth trying, as the short side's share, and the balun they need. */
 export const OCF = { splits: [0.2, 1 / 3], ratio: 4, bands: ['80', '40', '20'] };
+/** Transformers at the feedpoint. Loss is an assumption for the high ratios, from published measurements; see docs/data-sources.md. */
+export const TRANSFORMER: Partial<Record<Kind, { ratio: number; lossDb?: number; buy: string }>> = { ocf: { ratio: 4, buy: 'a 4:1 balun' }, endfed: { ratio: 49, lossDb: 1, buy: 'a 49:1 transformer' }, random: { ratio: 9, lossDb: 0.5, buy: 'a 9:1 unun' }, loop: { ratio: 2, buy: 'a 2:1 balun' } };
+/** Common random wire lengths, feet: the VE3EED list. The counterpoises are the two best of 16 lengths simulated from 6.5 to 40 ft
+ *  (docs/random-wires.md). The traditional 17 ft is close to a half wave on 10 m. */
+export const RANDOM = [29, 35.5, 41, 58, 71, 84, 107, 119, 148], COUNTERPOISES = [13, 29];
+/** Dipoles with a set length of ladder line between the wire and the coax. ladder is electrical feet. */
+export const MATCHED = [{ name: 'G5RV', wire: [102], ladder: 34.76, lowest: 3.5 }, { name: 'ZS6BKW', wire: [90.3, 91.7, 93.2], ladder: 44.6, lowest: 7 }, { name: 'Half-size G5RV', wire: [51], ladder: 17.38, lowest: 7 }];
 const rad = (d: number) => (d * Math.PI) / 180;
 export const isLadder = (id: string) => id.startsWith('w55');
 const inside = (i: Input, x: number, y: number) => x >= MARGIN && y >= MARGIN && x <= i.yard.w - MARGIN && y <= i.yard.d - MARGIN && (!i.yard.shape || (inPoly(i.yard.shape, x, y) && edgeDist(i.yard.shape, x, y) >= MARGIN));
@@ -96,11 +113,14 @@ const SHAPES = shapes([30, 25, 20, 15, 35, 40, 45, 50, 55, 60], [0.15, 0.25, 0.3
 /** Tried only when nothing above fits, so that "does not fit" is not a rounding accident. */
 const MORE_SHAPES = shapes([12, 14, 16, 18, 20, 22, 25, 28, 30, 33, 36, 40, 45, 50, 55, 60], [0.1, 0.2, 0.3, 0.38, 0.45], [30, -30, 60, -60, 90, -90]);
 export type VeeFit = { azimuth: number; angle: number; legs: [M.Leg, M.Leg] };
+/** Best way to run one leg of len feet from a support in each direction that has room for it. */
+function legOptions(i: Input, p: Point, top: P3, len: number, lowFt: number, thorough: boolean): { l: M.Leg; cost: number }[] {
+  return (thorough ? AZ5 : AZ).flatMap(az => { const reach = new Map<number, number>(), far = (droop: number) => { let r = reach.get(droop); if (r === undefined) { const e = legAt({ az, droop, bendAt: null, bend: null }, 1, top), q = { x: 0, y: 0, z: 0 }; for (r = 0; r < len; r += 2) { q.x = top.x + (e.x - top.x) * (r + 2); q.y = top.y + (e.y - top.y) * (r + 2); q.z = top.z + (e.z - top.z) * (r + 2); if (!clear(i, q, lowFt, p)) break; } reach.set(droop, r += 2); } return r; };
+    for (const s of thorough ? MORE_SHAPES : SHAPES) { if (len * (1 - s.frac) > far(s.droop)) continue; const l: M.Leg = { az, droop: s.droop, bendAt: s.bend === null ? null : len * (1 - s.frac), bend: s.bend === null ? null : s.bend === 'down' ? 'down' : (az + s.bend + 360) % 360 }; if (legOk(i, l, len, top, lowFt, p)) return [{ l, cost: s.cost }]; } return []; });
+}
 /** Best way to run two legs, of the given lengths in feet, from one support. Each finds its own direction and slope. */
 export function fitVee(i: Input, p: Point, lens: [number, number], lowFt: number, apex = heightAt(i, p), thorough = false): VeeFit | null {
-  const top = { x: p.x, y: p.y, z: apex }, same = lens[0] === lens[1];
-  const options = (len: number) => (thorough ? AZ5 : AZ).flatMap(az => { const reach = new Map<number, number>(), far = (droop: number) => { let r = reach.get(droop); if (r === undefined) { const e = legAt({ az, droop, bendAt: null, bend: null }, 1, top), q = { x: 0, y: 0, z: 0 }; for (r = 0; r < len; r += 2) { q.x = top.x + (e.x - top.x) * (r + 2); q.y = top.y + (e.y - top.y) * (r + 2); q.z = top.z + (e.z - top.z) * (r + 2); if (!clear(i, q, lowFt, p)) break; } reach.set(droop, r += 2); } return r; };
-    for (const s of thorough ? MORE_SHAPES : SHAPES) { if (len * (1 - s.frac) > far(s.droop)) continue; const l: M.Leg = { az, droop: s.droop, bendAt: s.bend === null ? null : len * (1 - s.frac), bend: s.bend === null ? null : s.bend === 'down' ? 'down' : (az + s.bend + 360) % 360 }; if (legOk(i, l, len, top, lowFt, p)) return [{ l, cost: s.cost }]; } return []; });
+  const top = { x: p.x, y: p.y, z: apex }, same = lens[0] === lens[1], options = (len: number) => legOptions(i, p, top, len, lowFt, thorough);
   const [la, lb] = lens.map(x => x * 1.02), oa = options(la), ob = same ? oa : oa.length ? options(lb) : []; let best: VeeFit | null = null, bc = Infinity;
   for (let a = 0; a < oa.length; a++) for (let b = same ? a + 1 : 0; b < ob.length; b++) {
     const A = oa[a].l, B = ob[b].l, turn = Math.abs(A.az - B.az), plan = Math.min(turn, 360 - turn); if (plan < 90) continue;
@@ -111,50 +131,115 @@ export function fitVee(i: Input, p: Point, lens: [number, number], lowFt: number
   }
   return best;
 }
+/** Every point of a run of straight wire must be clear. Near any one of its supports the roof rule is relaxed, as for legs. */
+function runOk(i: Input, pts: P3[], low: number, from: Point[]) {
+  const ok = (q: P3) => from.some(p => clear(i, q, low, p));
+  for (let k = 0; k < pts.length; k++) { if (!ok(pts[k])) return false; const a = pts[k], b = pts[k + 1]; if (!b) break; const d = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); for (let s = 2; s < d; s += 2) if (!ok({ x: a.x + ((b.x - a.x) * s) / d, y: a.y + ((b.y - a.y) * s) / d, z: a.z + ((b.z - a.z) * s) / d })) return false; }
+  return true;
+}
+/** Rope between two points may cross a roof, but not a tree, a no-wire area or a power line. */
+const ropeOk = (i: Input, a: P3, b: P3, from: Point) => { const d = Math.hypot(b.x - a.x, b.y - a.y); for (let s = 0; s <= d; s += 2) { const t = d ? s / d : 0, q = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t }; if (!i.obstacles.every(o => obstacleOk(o, q, from))) return false; } return true; };
+export type EndFit = { feed: P3; azimuth: number; path: (L: number) => Path; back: number; tail: boolean };
+/** An end-fed wire from a low feedpoint up to a support, and on past it if the wire is longer than that.
+ *  back is the counterpoise in feet, or null when the coax does that job: it is then drawn straight to the station at feedpoint height. */
+export function fitEnd(i: Input, p: Point, L: number, back: number | null, low: number, h = heightAt(i, p), thorough = false): EndFit | null {
+  const top = { x: p.x, y: p.y, z: h }, len = L * 1.02, z = low + 0.05; let best: EndFit | null = null, bc = Infinity; if (h - z < 6) return null;
+  for (const slope of thorough ? [25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75] : [40, 50, 30, 60, 70]) {
+    const up = (h - z) / Math.sin(rad(slope)), run = up * Math.cos(rad(slope)), straight = len <= up; if (!straight && up > 0.85 * L) continue;
+    let beyond: { l: M.Leg; cost: number }[] | null = null; // worked out only once some direction has room for the feed
+    for (const az of thorough ? AZ5 : AZ) {
+      const f = { ...step(p, az, run), z }, away = Math.hypot(f.x - i.entry.x, f.y - i.entry.y); if (back === null && away < 12) continue;
+      let cost = away * 0.04 + Math.abs(slope - 45) / 20 + (i.bearing === null ? 0 : off(az, (i.bearing + 90) % 180) / 20); if (cost >= bc) continue;
+      if (!legOk(i, { az, droop: slope, bendAt: null, bend: null }, up, top, low, p)) continue;
+      let leg: M.Leg | null = null; if (!straight) { beyond ??= legOptions(i, p, top, len - up, low, thorough); if (!beyond.length) break; let lc = Infinity; for (const o of beyond) { const t = Math.abs(o.l.az - az), plan = Math.min(t, 360 - t), c = o.cost + (180 - plan) / 25; if (plan >= 90 && c < lc) { lc = c; leg = o.l; } } if (!leg) continue; cost += lc; if (cost >= bc) continue; }
+      const toStation = (Math.atan2(i.entry.x - f.x, i.entry.y - f.y) * 180) / Math.PI, dir = back === null ? toStation : [0, 30, -30, 60, -60, 90, -90].map(a => az + a).find(a => legOk(i, { az: a, droop: 0, bendAt: null, bend: null }, back, f, low, p)); if (dir === undefined) continue;
+      const n = back ?? away, end = { ...step(f, dir, n), z }, u = (s: number): P3 => ({ x: f.x + ((top.x - f.x) * s) / up, y: f.y + ((top.y - f.y) * s) / up, z: z + ((h - z) * s) / up }), l = leg;
+      bc = cost; best = { feed: f, azimuth: ((az % 180) + 180) % 180, back: n, tail: !straight, path: x => ({ closed: false, feedAt: n, pts: !l || x <= up ? [end, f, u(Math.min(x, up))] : [end, f, top, ...(l.bendAt !== null && l.bendAt < x - up - 0.5 ? [legAt(l, l.bendAt, top)] : []), legAt(l, x - up, top)] }) };
+    }
+  }
+  return best;
+}
+export type LoopFit = { azimuth: number; path: (L: number) => Path; top: number; low: number };
+/** Flattest upright loop worth hanging: its height as a share of the wire. An equal-sided triangle is 0.289. */
+const FLAT = 0.2;
+/** An upright triangle hung from its top corner, bottom side level. */
+export function fitDelta(i: Input, p: Point, L: number, low: number, side: boolean, h = heightAt(i, p)): LoopFit | null {
+  const at = (x: number, az: number): Path => { const v = Math.min(h - low - 0.1, x * Math.sqrt(3) / 6), b = (x * x - 4 * v * v) / (2 * x), a = (x - b) / 2, z = h - v; return { closed: true, feedAt: side ? x / 4 : a + b / 2, pts: [{ x: p.x, y: p.y, z: h }, { ...step(p, az, b / 2), z }, { ...step(p, az, -b / 2), z }] }; };
+  if (h - low - 0.1 < FLAT * L * 1.03) return null; const order = [...AZ, ...AZ5, ...Array.from({ length: 180 }, (_, k) => k)].filter(a => a < 180), want = i.bearing === null ? null : (i.bearing + 90) % 180; if (want !== null) order.sort((a, b) => off(a, want) - off(b, want));
+  for (const az of order) { const t = at(L * 1.03, az).pts; if (runOk(i, [...t, t[0]], low, [p])) return { azimuth: az, path: x => at(x, az), top: h, low: at(L, az).pts[1].z }; }
+  return null;
+}
+/** An upright rectangle between two supports, square if there is room. */
+export function fitSquare(i: Input, a: Point, b: Point, L: number, low: number, side: boolean): LoopFit | null {
+  const S = Math.hypot(a.x - b.x, a.y - b.y), z = Math.min(a.h, b.h), az = ((Math.atan2(b.x - a.x, b.y - a.y) * 180) / Math.PI + 360) % 360, max = L * 1.03; if (S < 8) return null;
+  const v = Math.min(z - low - 0.1, max / 4), w = max / 2 - v; let W = w, V = v; if (w > S - 4) { W = S - 4; V = max / 2 - W; } if (V > z - low - 0.05 || V / W < 0.4 || V / W > 2.5) return null; const r = V / W;
+  const at = (x: number, mid: number): Path => { const wd = x / 2 / (1 + r), ht = wd * r, q = (s: number, d: number): P3 => ({ ...step(a, az, mid + s), z: z - d }), near = Math.hypot(a.x - i.entry.x, a.y - i.entry.y) < Math.hypot(b.x - i.entry.x, b.y - i.entry.y); const pts = [q(-wd / 2, 0), q(wd / 2, 0), q(wd / 2, ht), q(-wd / 2, ht)]; return { closed: true, feedAt: side ? (near ? 2 * wd + 1.5 * ht : wd + ht / 2) : 1.5 * wd + ht, pts }; };
+  const mids: number[] = []; for (let m = W / 2 + 2; m <= S - W / 2 - 2 + 1e-9; m += 2) mids.push(m); mids.sort((x, y) => Math.abs(x - S / 2) - Math.abs(y - S / 2));
+  for (const m of mids) { const t = at(max, m).pts; if (runOk(i, [...t, t[0]], low, [a, b]) && ropeOk(i, { ...a, z: a.h }, t[0], a) && ropeOk(i, { ...b, z: b.h }, t[1], b)) return { azimuth: az % 180, path: x => at(x, m), top: z, low: at(L, m).pts[2].z }; }
+  return null;
+}
+/** A level loop pulled out toward three or four supports, with a corner facing each. */
+export function fitLevel(i: Input, posts: Point[], L: number, low: number): LoopFit | null {
+  const n = posts.length, cx = posts.reduce((t, p) => t + p.x, 0) / n, cy = posts.reduce((t, p) => t + p.y, 0) / n, cz = posts.reduce((t, p) => t + p.h, 0) / n, ring = [...posts].sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
+  const first = ring.reduce((k, p, q) => (Math.hypot(p.x - i.entry.x, p.y - i.entry.y) < Math.hypot(ring[k].x - i.entry.x, ring[k].y - i.entry.y) ? q : k), 0), order = [...ring.slice(first), ...ring.slice(0, first)], per = order.reduce((t, p, k) => { const q = order[(k + 1) % n]; return t + Math.hypot(p.x - q.x, p.y - q.y, p.h - q.h); }, 0);
+  const area = Math.abs(order.reduce((t, p, k) => { const q = order[(k + 1) % n]; return t + p.x * q.y - q.x * p.y; }, 0)) / 2; if (area / per ** 2 < 0.025) return null; const most = Math.min(...order.map(p => 1 - 2 / Math.hypot(p.x - cx, p.y - cy, p.h - cz))); if ((L * 1.03) / per > most) return null;
+  const at = (x: number): Path => { const s = x / per; return { closed: true, feedAt: 0, pts: order.map(p => ({ x: cx + s * (p.x - cx), y: cy + s * (p.y - cy), z: cz + s * (p.h - cz) })) }; }, t = at(L * 1.03).pts;
+  if (!runOk(i, [...t, t[0]], low, order) || !order.every((p, k) => ropeOk(i, { x: p.x, y: p.y, z: p.h }, at(L).pts[k], p))) return null; const z = at(L).pts.map(q => q.z); return { azimuth: 0, path: at, top: Math.max(...z), low: Math.min(...z) };
+}
+/** The point s feet along a path. */
+export function along(p: Path, s: number): P3 { const c = p.closed ? [...p.pts, p.pts[0]] : p.pts; let left = s; for (let k = 1; k < c.length; k++) { const a = c[k - 1], b = c[k], d = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); if (left <= d || k === c.length - 1) { const t = d ? Math.min(1, left / d) : 0; return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t }; } left -= d; } return c[0]; }
 const legPhrase = ([a, b]: [number, number]) => (a === b ? `${Math.round(a)} ft legs` : `${Math.round(a)} and ${Math.round(b)} ft legs`);
 /** Names the obstacle that actually stops a wire, by lifting one limit at a time and trying again. */
-function veeReason(i: Input, p: Point, lens: [number, number], low: { ft: number; why: string }) {
-  const h = heightAt(i, p), legs = legPhrase(lens), tryIt = (j: Input, q = p, x = 0) => !!fitVee(j, q, lens, low.ft, h + x, true), far = 400, shift = <T extends { x: number; y: number }>(q: T): T => ({ ...q, x: q.x + far, y: q.y + far });
-  let fix = ''; for (let x = 2; x <= 20 && !fallsOn(i, p, h + x); x += 2) if (tryIt(i, p, x)) { fix = `. It would fit if ${p.name} were about ${Math.round(h + x)} ft high`; break; }
+function whyNot(i: Input, p: Point, legs: string, low: { ft: number; why: string }, fits: (j: Input, q: Point, h: number) => boolean) {
+  const h = heightAt(i, p), tryIt = (j: Input, q = p, x = 0) => fits(j, q, h + x), far = 400, shift = <T extends { x: number; y: number }>(q: T): T => ({ ...q, x: q.x + far, y: q.y + far });
+  let fix = ''; for (let to = Math.ceil(h + 1); to <= h + 21 && !fallsOn(i, p, to); to += 2) if (tryIt(i, p, to - h)) { fix = `. It would fit if ${p.name} were about ${to} ft high`; break; } // whole feet, so the height named is one that was tried
   for (const o of i.obstacles) if (tryIt({ ...i, obstacles: i.obstacles.filter(q => q !== o) })) return `${o.name} is in the way. From ${p.name}, no path for its ${legs} ${o.kind === 'tree' ? `stays ${TREE_GAP} ft clear of its branches` : o.kind === 'building' ? `clears its ${Math.round(o.h)} ft roof by ${ROOF_GAP} ft` : o.kind === 'area' ? 'stays out of it' : `stays its own height plus ${POWER_GAP} ft away from it`}${fix}`;
   if (i.house && tryIt({ ...i, house: null })) return `the house is in the way. From ${p.name}, no path for its ${legs} both stays inside the lot and clears the ${Math.round(i.house.h)} ft roof by ${ROOF_GAP} ft${fix}`;
   if (i.obstacles.length && tryIt({ ...i, house: null, obstacles: [] })) return `${[...(i.house ? ['the house'] : []), ...i.obstacles.map(o => o.name)].join(', ').replace(/, ([^,]*)$/, ' and $1')} leave no clear path from ${p.name} for its ${legs}${fix}`;
-  if (tryIt({ ...i, yard: { w: i.yard.w + 2 * far, d: i.yard.d + 2 * far }, house: i.house && shift(i.house), obstacles: i.obstacles.map(o => ({ ...shift(o), x2: o.x2 + far, y2: o.y2 + far })) }, shift(p))) return `the lot is too small around ${p.name} for its ${legs}. They would cross a lot line, even with the ends bent${fix}`;
+  if (tryIt({ ...i, yard: { w: i.yard.w + 2 * far, d: i.yard.d + 2 * far }, house: i.house && shift(i.house), obstacles: i.obstacles.map(o => ({ ...shift(o), x2: o.x2 + far, y2: o.y2 + far })) }, shift(p))) return `the lot is too small around ${p.name} for its ${legs}, which would cross a lot line${/legs/.test(legs) ? ' even with the ends bent' : ''}${fix}`;
   return `its ${legs} would come lower than ${low.ft.toFixed(0)} ft, ${low.why}${fix}`;
 }
 
 export function generate(i: Input): { candidates: Candidate[]; rejected: Rejection[]; moves: Move[] } {
   const out: Candidate[] = [], rejected: Rejection[] = [], retry: { name: string; fits: (p: Point) => boolean }[] = [], bands = i.bands.map(band).sort((a, b) => b.f - a.f), pts = i.points.filter(p => !fallsOn(i, p, p.h) && !penned(i, p)).map(p => ({ ...p, h: heightAt(i, p) })).sort((a, b) => b.h - a.h), none = !i.points.length ? 'no support is set' : i.points.every(p => fallsOn(i, p, p.h)) ? 'every support is close enough to a power line to fall onto it' : 'no support can be used, because of a power line or a no-wire area';
   const no = (name: string, reason: string) => { if (!rejected.some(r => r.name === name)) rejected.push({ name, reason: reason[0].toUpperCase() + reason.slice(1) + '.' }); };
-  const main = band(i.mainBand), focus = [main, ...bands.filter(b => b !== main).reverse()].slice(0, 3);
+  const main = band(i.mainBand), focus = [main, ...bands.filter(b => b !== main).reverse()];
   const add = (c: Omit<Candidate, 'id' | 'lineFt' | 'sections' | 'lineIds' | 'buy' | 'needsWideTuner' | 'effort'>) => {
-    const f = c.feed, run = Math.hypot(f.x - i.entry.x, f.y - i.entry.y) + Math.max(0, f.z - 5), lineFt = Math.ceil((run * 1.1) / 5) * 5, d = c.kind === 'doublet', buy: string[] = [];
-    let lineIds: string[], sections: Section[];
-    if (d) {
+    const f = c.feed, run = Math.hypot(f.x - i.entry.x, f.y - i.entry.y) + Math.max(0, f.z - 5), lineFt = Math.ceil((run * 1.1) / 5) * 5, d = c.kind === 'doublet' || (c.kind === 'loop' && isLadder(i.line)), buy: string[] = [], tf = d ? undefined : TRANSFORMER[c.kind];
+    let lineIds: string[], sections: Section[], feet = lineFt;
+    if (c.kind === 'matched') {
+      const m = MATCHED.find(q => c.name.startsWith(q.name))!, lad = isLadder(i.line) ? i.line : 'w551', cx = isLadder(i.line) ? i.coax : i.line, drop = Math.round(m.ladder * LINES[lad].vf * 10) / 10, rest = Math.max(10, Math.ceil((run * 1.1 - drop) / 5) * 5); feet = drop + rest;
+      lineIds = [lad, cx]; sections = [{ line: LINES[lad], feet: drop }, { line: LINES[cx], feet: rest }];
+      if (!isLadder(i.line)) { buy.push(`${Math.ceil(drop)} ft of window line`); if (i.lineFt !== null && i.lineFt < rest) buy.push(`${rest - i.lineFt} ft more coax`); } else { if (i.lineFt !== null && i.lineFt < drop) buy.push(`${Math.ceil(drop - i.lineFt)} ft more window line`); if (i.tail < rest) buy.push(`${rest} ft of coax`); }
+    } else if (d) {
       const lad = isLadder(i.line) ? i.line : 'w551', tail = isLadder(i.line) ? Math.min(i.tail, lineFt - 5) : 0;
       lineIds = tail ? [lad, i.coax] : [lad]; sections = [{ line: LINES[lad], feet: lineFt - tail }, ...(tail ? [{ line: LINES[i.coax], feet: tail }] : [])];
       if (!isLadder(i.line)) buy.push(`${lineFt} ft of window line`); else if (i.lineFt !== null && i.lineFt < lineFt - tail) buy.push(`${lineFt - tail - i.lineFt} ft more window line`);
       if (i.tuner !== 'wide') buy.push('a wide-range antenna tuner');
     } else {
-      const cx = isLadder(i.line) ? i.coax : i.line; lineIds = [cx]; sections = [...(c.kind === 'ocf' ? [{ ratio: OCF.ratio }] : []), { line: LINES[cx], feet: lineFt }];
+      const cx = isLadder(i.line) ? i.coax : i.line; lineIds = [cx]; sections = [...(tf ? [{ ratio: tf.ratio, ...(tf.lossDb ? { lossDb: tf.lossDb } : {}) }] : []), { line: LINES[cx], feet: lineFt }];
       if (isLadder(i.line)) buy.push(`${lineFt} ft of coax`); else if (i.lineFt !== null && i.lineFt < lineFt) buy.push(`${lineFt - i.lineFt} ft more coax`);
     }
-    if (c.kind === 'ocf' && !i.balun) buy.push('a 4:1 balun');
+    if (tf && !(tf.ratio === 4 ? i.balun : i.own?.includes(tf.ratio))) buy.push(tf.buy);
+    if (c.kind === 'random' && i.tuner === 'none') buy.push('an antenna tuner');
     if (i.wireFt !== null && i.wireFt < c.wireFt * 1.03) buy.push(`${Math.ceil(c.wireFt * 1.03 - i.wireFt)} ft more wire`);
-    if (buy.length && !i.canBuy) return no(c.name, `needs ${buy.join(', ')}, but buying is switched off`);
-    const ties = c.kind === 'sloper' ? 1 : c.second || c.kind === 'vertical' ? 0 : 2;
-    out.push({ ...c, id: `${c.kind}-${c.tuned.map(b => b.id).join('.') || Math.round(c.length)}-${c.split.toFixed(2)}-${c.at.name}${c.second ? '-' + c.second.name : ''}-${Math.round(c.apex)}`, lineFt, sections, lineIds, buy, needsWideTuner: d, effort: c.supports + 0.5 * ties + 0.5 * c.radials + (d ? 1 : 0) + 0.5 * (c.legs?.filter(l => l.bend !== null).length ?? 0) });
+    if (buy.length && !i.canBuy) { unbought.push({ kind: c.kind, name: c.name, buy }); return; }
+    const ties = c.loop === 'level' ? 0 : c.loop ? 2 : c.path ? (c.second ? 1 : 2) + (c.backIs === 'wire' ? 1 : 0) : (c.kind === 'sloper' ? 1 : c.second || c.kind === 'vertical' ? 0 : 2) + 2 * (c.fan?.length ?? 0);
+    out.push({ ...c, id: `${c.kind}-${c.tuned.map(b => b.id).join('.') || Math.round(c.length)}-${c.split.toFixed(2)}-${c.at.name}${c.second ? '-' + c.second.name : ''}-${Math.round(c.apex)}${c.loop ?? ''}`, lineFt: feet, sections, lineIds, buy, needsWideTuner: d, effort: c.supports + 0.5 * ties + 0.5 * c.radials + (d ? 1 : c.kind === 'matched' ? 0.5 : 0) + 0.5 * (c.legs?.filter(l => l.bend !== null).length ?? 0) });
   };
+  const unbought: { kind: Kind; name: string; buy: string[] }[] = [];
   const top = (p: Point): P3 => ({ x: p.x, y: p.y, z: heightAt(i, p) });
+  /** Adds to a fitted wire whatever else hangs from the same feedpoint, or refuses it. */
+  type More = (legs: [M.Leg, M.Leg], feed: P3, low: number, near: [Point, Point]) => Partial<Candidate> | null;
   /** Hang a wire by its feedpoint from the best support. */
-  const vee = (kind: Kind, name: string, tuned: Band[], L: number, lowBand: Band, split = 0.5): boolean => {
+  const vee = (kind: Kind, name: string, tuned: Band[], L: number, lowBand: Band, split = 0.5, more: More = () => ({})): boolean => {
     const low = floorFt(i, lowBand), lens: [number, number] = [L * split, L * (1 - split)];
-    for (const thorough of [false, true]) for (const p of pts) { const r = fitVee(i, p, lens, low.ft, p.h, thorough); if (!r) continue; add({ kind, name, tuned, at: p, azimuth: r.azimuth, angle: r.angle, legs: r.legs, split, radials: 0, base: 0, length: L, apex: p.h, feed: top(p), wireFt: L, supports: 1 }); return true; }
+    for (const thorough of [false, true]) for (const p of pts) { const r = fitVee(i, p, lens, low.ft, p.h, thorough); const x = r && more(r.legs, top(p), low.ft, [p, p]); if (!r || !x) continue; add({ kind, name, tuned, at: p, azimuth: r.azimuth, angle: r.angle, legs: r.legs, split, radials: 0, base: 0, length: L, apex: p.h, feed: top(p), wireFt: L, supports: 1, ...x }); return true; }
     return false;
   };
   const pairs = pts.flatMap((a, k) => pts.slice(k + 1).map(b => [a, b] as const)).sort((p, q) => q[0].h + q[1].h - p[0].h - p[1].h);
   /** String a wire between two supports. It may sit anywhere along the line, and each end may hang down by a different amount. */
-  const strung = (kind: 'dipole' | 'doublet' | 'ocf', name: string, tuned: Band[], len: number, lowBand: Band, split = 0.5): boolean => {
+  const strung = (kind: Kind, name: string, tuned: Band[], len: number, lowBand: Band, split = 0.5, more: More = () => ({})): boolean => {
     const low = floorFt(i, lowBand), lens = [len * split, len * (1 - split)];
     for (const [a, b] of pairs) {
       const plan = Math.hypot(a.x - b.x, a.y - b.y); if (plan < 10) continue;
@@ -167,12 +252,12 @@ export function generate(i: Input): { candidates: Candidate[]; rejected: Rejecti
         const legs = lens.map((_, k): M.Leg => ({ az: toB[k] ? az : (az + 180) % 360, droop: toB[k] ? tilt : -tilt, bendAt: hang[k] > 0.5 ? room(toB[k]) : null, bend: hang[k] > 0.5 ? 'down' : null })) as [M.Leg, M.Leg];
         tries.push({ cost: hang[0] + hang[1] + 0.02 * Math.abs(t - S / 2) - 0.05 * mid.z, mid, legs, to: toB.map(q => (q ? b : a)) as [Point, Point] });
       }
-      const ok = tries.sort((p, q) => p.cost - q.cost).find(q => q.legs.every((l, k) => legOk(i, l, lens[k] * (l.bend ? 1.02 : 1), q.mid, low.ft, q.to[k]))); if (!ok) continue;
-      add({ kind, name, tuned, at: a, second: b, azimuth: az, angle: 180, legs: ok.legs, split, radials: 0, base: 0, length: len, apex: ok.mid.z, feed: ok.mid, wireFt: len, supports: 2 }); return true;
+      const ok = tries.sort((p, q) => p.cost - q.cost).find(q => q.legs.every((l, k) => legOk(i, l, lens[k] * (l.bend ? 1.02 : 1), q.mid, low.ft, q.to[k]))); const x = ok && more(ok.legs, ok.mid, low.ft, ok.to); if (!ok || !x) continue;
+      add({ kind, name, tuned, at: a, second: b, azimuth: az, angle: 180, legs: ok.legs, split, radials: 0, base: 0, length: len, apex: ok.mid.z, feed: ok.mid, wireFt: len, supports: 2, ...x }); return true;
     }
     return false;
   };
-  const reason = (name: string, L: number, lowBand: Band, split = 0.5) => { const low = floorFt(i, lowBand), lens: [number, number] = [L * split, L * (1 - split)]; retry.push({ name, fits: q => !!fitVee(i, q, lens, low.ft) }); if (!pts.length) return none; return veeReason(i, pts[0], lens, low); };
+  const reason = (name: string, L: number, lowBand: Band, split = 0.5) => { const low = floorFt(i, lowBand), lens: [number, number] = [L * split, L * (1 - split)]; retry.push({ name, fits: q => !!fitVee(i, q, lens, low.ft) }); if (!pts.length) return none; return whyNot(i, pts[0], legPhrase(lens), low, (j, q, h) => !!fitVee(j, q, lens, low.ft, h, true)); };
   for (const b of focus) {
     const L = halfWaveFt(b), hung = vee('vee', `${b.label} dipole, inverted-V`, [b], L, b); let fits = hung;
     if (!hung || b === main) {
@@ -218,8 +303,67 @@ export function generate(i: Input): { candidates: Candidate[]; rejected: Rejecti
   const missing = enough.filter(L => { const a = vee('doublet', `${L} ft doublet, inverted-V`, [], L, lowest), b = strung('doublet', `${L} ft doublet, between two supports`, [], L, lowest); return !a && !b; }).sort((a, b) => a - b);
   if (missing.length) { const nm = missing.length > 1 ? `Doublets of ${missing.slice(0, -1).join(', ')} and ${missing.at(-1)} ft` : `${missing[0]} ft doublet`, why = reason(nm, missing[0], lowest); no(nm, missing.length > 1 ? `at ${missing[0]} ft, ${why.replace(/^its/, 'the')}` : why); }
   if (!enough.length) no('Doublet', `none of the standard lengths suits ${lowest.label}`);
+  // Fan dipole: the main band and one or two others. A dipole also works on its third harmonic, so 15 m is left out beside 40 m.
+  if (bands.length > 1) {
+    const set = [main]; for (const id of ['40', '20', '15', '10', '80', '17', '12', '30', '60']) { const b = bands.find(q => q.id === id); if (b && set.length < 3 && !set.includes(b) && set.every(q => { const n = Math.max(q.f, b.f) / Math.min(q.f, b.f); return n > 1.3 && Math.abs(n - 3) > 0.1; })) set.push(b); }
+    for (const n of new Set([Math.min(2, set.length), set.length])) if (n > 1) {
+      const own = set.slice(0, n).sort((a, b) => a.f - b.f), L = own.map(halfWaveFt), nm = `${own.map(b => b.id).join('/')} m fan dipole`;
+      const more: More = (legs, feed, low, near) => {
+        const fan: NonNullable<Candidate['fan']> = [];
+        for (let k = 1; k < own.length; k++) {
+          const f = { ...feed, z: feed.z - k * M.fanGap(own[0].f) }, hang = (turn: number, extra: number) => legs.map((l): M.Leg => ({ az: (l.az + turn + 360) % 360, droop: l.droop + extra * k, bendAt: null, bend: null })) as [M.Leg, M.Leg];
+          let hit: [M.Leg, M.Leg] | null = null; for (const turn of [0, 15, -15, 30, -30]) for (const extra of [12, 9, 15, 20]) if (!hit) { const g = hang(turn, extra); if (g.every((l, q) => l.droop < 72 && legOk(i, l, (L[k] / 2) * 1.05, f, low, near[q]))) hit = g; } if (!hit) return null; fan.push({ band: own[k], length: L[k], legs: hit });
+        }
+        return { fan, wireFt: L.reduce((t, x) => t + x, 0) };
+      };
+      const a = vee('fan', `${nm}, inverted-V`, own, L[0], own[0], 0.5, more), b = strung('fan', `${nm}, between two supports`, own, L[0], own[0], 0.5, more); if (!a && !b) no(nm, pts.length ? `its longest wire is the ${own[0].label} dipole, and there is no clear place for that with the shorter ${n > 2 ? 'wires' : 'wire'} below it` : none);
+    }
+    for (const m of MATCHED) { if (lowest.f < m.lowest) continue; const L = m.wire[m.wire.length - 1], nm = `${m.name} dipole`, a = vee('matched', `${nm}, inverted-V`, [], L, lowest), b = strung('matched', `${nm}, between two supports`, [], L, lowest); if (!a && !b) no(nm, reason(nm, L, lowest)); }
+  }
+  /** End-fed wires: up from a low feedpoint and over a support, or straight out from the top of one support to another. */
+  const endFed = (kind: 'endfed' | 'random', name: string, tuned: Band[], L: number, backFt: number | null, lowBand: Band): boolean => {
+    const low = floorFt(i, lowBand).ft, extra = { kind, tuned, angle: 0, split: 0.5, radials: 0, base: 0, length: L, backIs: backFt === null ? ('coax' as const) : ('wire' as const) }; let done = false;
+    search: for (const thorough of [false, true]) for (const p of pts) { const r = fitEnd(i, p, L, backFt, low, p.h, thorough); if (!r) continue; const top = Math.max(...r.path(L).pts.map(q => q.z)); add({ ...extra, name: `${name}, from the ground up`, at: p, azimuth: r.azimuth, path: r.path, back: r.back, apex: top, feed: r.feed, wireFt: L + (backFt ?? 0), supports: 1 }); done = true; break search; }
+    if (backFt !== null) for (const [a, b] of pairs.flatMap(([a, b]) => [[a, b], [b, a]] as const)) {
+      const S = Math.hypot(a.x - b.x, a.y - b.y, a.h - b.h), at = (x: number): Path => { const t = Math.min(1, Math.min(S - 2, x) / S), k = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.h + (b.h - a.h) * t }, rest = x - (S - 2); return { closed: false, feedAt: backFt, pts: [{ x: a.x, y: a.y, z: a.h - backFt }, { x: a.x, y: a.y, z: a.h }, k, ...(rest > 0.5 ? [{ ...k, z: k.z - rest }] : [])] }; };
+      if (S < 12 || L - S > 0.5 * L || !runOk(i, at(L * 1.02).pts, low, [a, b]) || !ropeOk(i, { x: a.x, y: a.y, z: a.h }, { x: b.x, y: b.y, z: b.h }, a)) continue;
+      add({ ...extra, name: `${name}, between two supports`, at: a, second: b, azimuth: (((Math.atan2(b.x - a.x, b.y - a.y) * 180) / Math.PI) + 360) % 180, path: at, back: backFt, apex: Math.max(...at(L).pts.map(q => q.z)), feed: { x: a.x, y: a.y, z: a.h }, wireFt: L + backFt, supports: 2 }); done = true; break;
+    }
+    return done;
+  };
+  const endWhy = (name: string, L: number, backFt: number | null, lowBand: Band) => { const low = floorFt(i, lowBand), fits = (j: Input, q: Point, h: number, t = true) => !!fitEnd(j, q, L, backFt, low.ft, h, t); retry.push({ name, fits: q => fits(i, q, heightAt(i, q), false) }); return pts.length ? whyNot(i, pts[0], backFt === null ? 'wire' : 'wire and counterpoise', low, fits) : none; };
+  for (const id of OCF.bands.filter(id => bands.some(b => b.id === id) || (id === '40' && bands.filter(b => ['20', '15', '10'].includes(b.id)).length > 1))) {
+    const b = band(id), L = (0.985 * wavelength(b.f)) / 2 / FT, back = Math.round((0.05 * wavelength(b.f)) / FT), nm = `${b.label} end-fed half-wave`; if (!endFed('endfed', nm, [b], L, back, b)) no(nm, endWhy(nm, L, back, b));
+  }
+  // Random wires. At least a quarter wave on the lowest band, as every list of lengths advises.
+  const want = i.random ?? { length: 'any', back: 'any' };
+  if (want.length !== 'none') {
+    const backs = want.back === 'coax' ? [null] : want.back === 'any' ? COUNTERPOISES : [want.back], quarter = (0.25 * wavelength(lowest.f)) / FT, tries = want.length === 'any' ? RANDOM.filter(L => L >= quarter * 0.98) : [want.length];
+    const miss = tries.filter(L => !backs.filter(b => endFed('random', `${L} ft random wire, ${b === null ? 'coax only' : `${b} ft counterpoise`}`, [], L, b, lowest)).length); if (miss.length) { const nm = miss.length > 1 ? `Random wires of ${miss.slice(0, -1).join(', ')} and ${miss.at(-1)} ft` : `${miss[0]} ft random wire`, why = endWhy(nm, miss[0], backs[0], lowest); no(nm, miss.length > 1 ? `at ${miss[0]} ft, ${why.replace(/^its/, 'the')}` : why); }
+  }
+  // Full-wave loops. A side feed sends more power low, for distance; a bottom feed sends more of it up.
+  const side = i.goal === 'dx', flat: Band[] = [];
+  const loop = (b: Band, name: string, kind: NonNullable<Candidate['loop']>, L: number, r: LoopFit, posts: Point[]) => { const q = r.path(L); add({ kind: 'loop', loop: kind, name, tuned: [b], at: posts[0], ...(posts[1] ? { second: posts[1] } : {}), ...(posts[2] ? { rest: posts.slice(2) } : {}), azimuth: r.azimuth, angle: 0, split: 0.5, radials: 0, base: r.low, length: L, path: r.path, apex: r.top, feed: along(q, q.feedAt), wireFt: L, supports: posts.length }); };
+  for (const b of focus) {
+    const L = (1.025 * wavelength(b.f)) / FT, low = floorFt(i, b).ft; let fits = false;
+    for (const p of pts) { const r = fitDelta(i, p, L, low, side); if (r) { loop(b, `${b.label} delta loop`, 'delta', L, r, [p]); fits = true; break; } }
+    for (const [p, q] of pairs) { const r = fitSquare(i, p, q, L, low, side); if (r) { loop(b, `${b.label} upright square loop`, 'square', L, r, [p, q]); fits = true; break; } }
+    if (!fits) flat.push(b);
+  }
+  if (flat.length) { const b = flat.reduce((p, q) => (q.f > p.f ? q : p)), L = (1.025 * wavelength(b.f)) / FT, low = floorFt(i, b), need = low.ft + 0.2 + FLAT * L * 1.03, nm = `Upright full-wave loop${flat.length > 1 ? 's' : ''} for ${flat.map(q => q.id).sort((p, q) => Number(q) - Number(p)).join(', ').replace(/, ([^,]*)$/, ' and $1')} m`; no(nm, !pts.length ? none : pts[0].h < need ? `${flat.length > 1 ? `even for ${b.label}, ` : ''}one needs a support about ${Math.ceil(need)} ft high, and ${pts[0].name} allows ${Math.round(pts[0].h)} ft` : `${flat.length > 1 ? `even for ${b.label}, ` : ''}${whyNot(i, pts[0], `triangle of ${Math.round(L)} ft of wire`, low, (j, q, h) => !!fitDelta(j, q, L, low.ft, side, h))}`); }
+  if (pts.length < 3) { if (pts.length) no('Level full-wave loops', `they need three or four supports, and you have ${pts.length}`); }
+  else {
+    const sets: Point[][] = []; for (let m = 1; m < 1 << pts.length; m++) { const q = pts.filter((_, k) => m & (1 << k)); if (q.length === 3 || q.length === 4) sets.push(q); } let any = false; const levels = [...new Set([lowest, main])];
+    for (const b of levels) { const L = (1.025 * wavelength(b.f)) / FT, low = floorFt(i, b).ft, best = sets.map(q => ({ q, r: fitLevel(i, q, L, low) })).filter(x => x.r).sort((x, y) => y.r!.low - x.r!.low || x.q.length - y.q.length)[0]; if (best) { loop(b, `${b.label} level loop`, 'level', L, best.r!, best.q); any = true; } }
+    if (!any) no('Level full-wave loops', `the ropes between your supports leave no clear ring of ${levels.map(b => `${Math.round((1.025 * wavelength(b.f)) / FT)} ft`).join(' or ')} for ${levels.map(b => b.label).join(' or ')}`);
+  }
+  const GROUP: Partial<Record<Kind, string>> = { doublet: 'Doublets', random: 'Random wires', endfed: 'End-fed half-waves', matched: 'G5RV and ZS6BKW dipoles', loop: 'Full-wave loops', fan: 'Fan dipoles', vertical: 'Verticals', ocf: 'Off-center-fed dipoles' }, words = (b: string[]) => b.join(', ').replace(/, ([^,]*)$/, ' and $1');
+  for (const kind of new Set(unbought.map(u => u.kind))) {
+    const g = unbought.filter(u => u.kind === kind), same = g[0].buy.filter(b => g.every(u => u.buy.includes(b))), all = GROUP[kind] && g.length > 1 && !out.some(c => c.kind === kind);
+    if (all && same.length) no(GROUP[kind]!, `all need ${words(same)}, but buying is switched off`); else for (const u of g) no(u.name, `it needs ${words(u.buy)}, but buying is switched off`);
+  }
   const seen = new Set(out.map(c => c.name)), left = rejected.filter(r => !seen.has(r.name));
-  return { candidates: out, rejected: left, moves: findMoves(i, retry.filter(r => left.some(q => q.name === r.name)).map(r => ({ ...r, name: r.name.startsWith('Doublets') ? `${missing[0]} ft doublet` : r.name }))) };
+  return { candidates: out, rejected: left, moves: findMoves(i, retry.filter(r => left.some(q => q.name === r.name)).map(r => ({ ...r, name: r.name.startsWith('Doublets') ? `${missing[0]} ft doublet` : r.name.startsWith('Random wires') ? r.name.replace(/^Random wires of ([\d.]+).*/, '$1 ft random wire') : r.name }))) };
 }
 const COMPASS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
 /** Shortest shifts of one support, up to 40 ft, that let rejected antennas fit. */
@@ -251,11 +395,14 @@ export function mineIssues(i: Input): string[] {
   return [...out];
 }
 
+const meters = (l: [M.Leg, M.Leg]) => l.map(q => ({ ...q, bendAt: q.bendAt === null ? null : q.bendAt * FT })) as [M.Leg, M.Leg];
 /** The NEC model for one candidate at one frequency. length in feet. */
 export function buildModel(c: Candidate, f: number, density: number, length = c.length): M.Model {
   const L = length * FT, apex = c.apex * FT;
+  if (c.path) { const p = c.path(length); return M.pathModel({ f, density, name: c.name, closed: p.closed, feedAt: p.feedAt * FT, counter: c.backIs && (c.backIs === 'coax' ? 'coax' : 'radial'), pts: p.pts.map((q): M.Vec => [(q.x - c.feed.x) * FT, (q.y - c.feed.y) * FT, q.z * FT]) }); }
+  if (c.fan) return { ...M.fan({ f, density, apex, gap: M.fanGap(c.tuned[0].f) * FT, dipoles: [{ length: L, legs: meters(c.legs!) }, ...c.fan.map(d => ({ length: d.length * FT, legs: meters(d.legs) }))] }), name: c.name };
   if (c.kind === 'vertical') return rotate(M.elevatedVertical({ f, density, height: L, radial: 0.25 * wavelength(c.tuned[0].f), base: c.base * FT, radials: c.radials, ...(c.topAz === undefined ? {} : { top: { length: L - (c.apex - c.base) * FT, az: c.topAz - c.azimuth, droop: TOP_DROOP } }) }), c.azimuth);
-  if (c.legs) { const legs = c.legs.map(l => ({ ...l, bendAt: l.bendAt === null ? null : l.bendAt * FT })) as [M.Leg, M.Leg]; return { ...M.bentDipole({ f, density, length: L, split: c.split, apex, legs }), name: c.name }; }
+  if (c.legs) return { ...M.bentDipole({ f, density, length: L, split: c.split, apex, legs: meters(c.legs) }), name: c.name };
   return M.dipole({ f, density, azimuth: c.azimuth, length: L, height: apex, slope: c.angle });
 }
 /** Length of one leg in feet. */

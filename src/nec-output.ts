@@ -10,9 +10,10 @@ export function parseOutput(text: string): NecResult {
   const blocks = text.split(/-+ FREQUENCY -+/).slice(1);
   for (const b of blocks) {
     const f = Number(b.match(/FREQUENCY\s*[:=]\s*([\d.E+-]+)/)?.[1]);
-    const row = b.split('ANTENNA INPUT PARAMETERS')[1]?.match(/^\s+\d+\s+\d+\s+(.+)$/m)?.[1].match(/[-+]?\d+\.\d+E[-+]\d+/g);
-    if (!row || row.length < 6 || !Number.isFinite(f)) throw new NecError('No feedpoint impedance in the solver output');
-    const z = { r: Number(row[4]), x: Number(row[5]) };
+    const rows = [...(b.split('ANTENNA INPUT PARAMETERS')[1]?.split(/-{5}/)[1] ?? '').matchAll(/^\s+\d+\s+\d+\s+(.+)$/gm)].map(m => m[1].match(/[-+]?\d+\.\d+E[-+]\d+/g) ?? []);
+    if (!rows.length || rows.some(r => r.length < 8) || !Number.isFinite(f)) throw new NecError('No feedpoint impedance in the solver output');
+    let z = { r: Number(rows[0][4]), x: Number(rows[0][5]) };
+    if (rows.length > 1) { const g = rows.reduce((t, r) => t + Number(r[6]), 0), y = rows.reduce((t, r) => t + Number(r[7]), 0), d = g * g + y * y; z = { r: g / d, x: -y / d }; } // feedpoints in parallel: admittances add
     if (!Number.isFinite(z.r) || !Number.isFinite(z.x)) throw new NecError('The solver returned a non-numeric impedance');
     if (z.r <= 0) throw new NecError('The solver returned a negative feedpoint resistance');
     points.push({ f, z });

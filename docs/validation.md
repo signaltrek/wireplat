@@ -1,13 +1,25 @@
-# Validation, version 0.6.0
+# Validation, version 0.7.0
 
 | Test | Result |
 | --- | --- |
-| 274 models, including 66 bent or uneven wires, 42 off-center-fed dipoles and 16 inverted-Ls, against native nec2++ and the original Fortran | Within 0.1% impedance, 0.01 dB peak gain |
+| 370 models, including 66 bent or uneven wires, 42 off-center-fed dipoles, 30 end-fed wires, 24 fan dipoles, 42 loops and 16 inverted-Ls, against native nec2++ and the original Fortran | Within 0.13% impedance, 0.01 dB peak gain |
 | Ground model against an exact integral sharing no code with NEC (96 cases) | Within 1% on radiation resistance |
 | Average gain test, all models | Pass, limit 0.95 to 1.05 |
-| Convergence when segments double | 247 pass, 27 pass as "sensitive", 0 fail |
+| Convergence when segments double | 313 pass, 56 pass as "sensitive", 1 fails |
 
-**Sensitive** means impedance moves more than 5% but feedline loss moves less than 0.1 dB. They are long wires near a full-wave feedpoint. Show their impedance as approximate.
+**Sensitive** means impedance moves more than 5% but feedline loss moves less than 0.1 dB. They are long wires near a full-wave feedpoint, and end-fed wires on every band. Show their impedance as approximate. The one failure is a 20/15/10 m fan on 10 m, 0.12 dB against a limit of 0.10. The planner does not count a band that fails.
+
+## New antennas in 0.7.0
+
+- **Fan dipoles.** Joining several dipoles at one feed segment fails the average gain test by up to 27%, because NEC-2 mishandles wires meeting at a narrow angle. Each dipole gets its own feed instead, all driven with the same voltage, and the currents are added. That is what wiring them in parallel does. They hang 1 ft apart at the center, or 2 ft when the longest is for 80 or 60 m.
+- **End-fed wires.** The feed sits between the wire and a counterpoise: 0.05 wavelengths for a half-wave, 13 or 29 ft for a random wire. A perfect choke is assumed. With "just the coax", the outside of the coax is modeled as a wire running straight to the station at feedpoint height, and it ends there. Coax on the ground is not modeled.
+- **Transformer loss.** A 49:1 is assumed to lose 1 dB and a 9:1 to lose 0.5 dB into the load it is made for. The loss acts as a resistor across the winding, so a higher impedance loses more. Sources are in `docs/data-sources.md`. The 2:1 and 4:1 baluns are treated as perfect.
+- **Loops.** Closed runs of wire. A metal mast through the middle is not modeled.
+- **G5RV types.** The ladder line is ordinary feedline in the calculation. Trial lengths within 4% of the published size are compared.
+
+A separate random search looked for end-fed wires and upright loops that the planner had wrongly refused on about 150 lots with a house and a tree. It found a way to run 1 of the 121 loops and none of the 29 random wires. The checks that no wire leaves the lot, touches a roof or breaks an obstacle rule cover the new shapes too.
+
+Before 0.7.0, "it would fit if the mast were about N ft high" could name a height up to half a foot too low. The height named is now one that was tried.
 
 ## A feedline error found and fixed in 0.5.1
 

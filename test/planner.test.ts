@@ -1,5 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { SCENARIOS } from '../src/scenarios.ts'; import { Planner, Cancelled, matchOf, measures } from '../src/planner.ts'; import { versus, voltWarnings } from '../src/planner.ts'; import { area, edgeDist, heart, inPoly, outline, resize, settle, tangled, type Corner } from '../src/shape.ts'; import { generate, layout, mineCandidate, mineIssues, lineDist, ROOF_GAP, type Input, type Obstacle, type Mine } from '../src/candidates.ts'; import { solve } from '../src/solver-node.ts'; import * as M from '../src/model.ts'; import { GROUNDS } from '../src/data.ts'; import { elevationView, sides, yard } from '../web/draw.ts'; import { BANDS } from '../src/bands.ts';
+import { SCENARIOS } from '../src/scenarios.ts'; import { Planner, Cancelled, matchOf, measures } from '../src/planner.ts'; import { versus, voltWarnings } from '../src/planner.ts'; import { area, edgeDist, heart, inPoly, outline, resize, settle, tangled, type Corner } from '../src/shape.ts'; import { generate, layout, mineCandidate, mineIssues, lineDist, ROOF_GAP, type Input, type Obstacle, type Mine } from '../src/candidates.ts'; import { solve as fresh } from '../src/solver-node.ts'; import * as M from '../src/model.ts'; import { GROUNDS } from '../src/data.ts'; import { elevationView, sides, yard } from '../web/draw.ts'; import { BANDS } from '../src/bands.ts'; import { chain, lossy } from '../src/evaluate.ts'; import { swr } from '../src/line.ts'; import { RANDOM, along } from '../src/candidates.ts'; import { RANDOM_TABLE } from '../src/random-table.ts';
+/** The solver gives the same output for the same input (core tests), so repeated runs may share results. */
+const done = new Map<string, ReturnType<typeof fresh>>(), solve: typeof fresh = d => { let r = done.get(d); if (!r) { r = fresh(d); done.set(d, r); if (done.size > 3000) done.delete(done.keys().next().value!); } return r; };
 const sc = (id: string) => structuredClone(SCENARIOS.find(s => s.id === id)!.input);
 let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, r = (a: number, b: number) => a + (b - a) * rnd();
 test('300 random lots: every candidate stays on the lot, off the roof, under the limit and above the clearance', () => {
@@ -7,18 +9,18 @@ test('300 random lots: every candidate stays on the lot, off the roof, under the
   for (let t = 0; t < 300; t++) {
     const w = r(20, 200), d = r(20, 200), bands = BANDS.map(b => b.id).filter(() => rnd() < 0.4); if (!bands.length) bands.push('20');
     const hw = r(8, w * 0.6), hd = r(8, d * 0.6), house = rnd() < 0.6 ? { x: r(0, w - hw), y: r(0, d - hd), w: hw, d: hd, h: r(12, 28) } : null;
-    const i: Input = { ...sc('b'), yard: { w, d }, house, points: Array.from({ length: 1 + Math.floor(rnd() * 3) }, (_, k) => ({ name: `P${k}`, x: r(3, w - 3), y: r(3, d - 3), h: r(10, 70) })), heightLimit: r(15, 60), bands, mainBand: bands[0], bearing: rnd() < 0.5 ? null : r(0, 359), clearance: r(5, 10), canBuy: rnd() < 0.7, wireFt: rnd() < 0.5 ? null : r(20, 200), line: rnd() < 0.5 ? 'rg8x' : 'w551', lineFt: r(20, 150), ground: ['average', 'sea', 'unsure'][Math.floor(rnd() * 3)] };
+    const i: Input = { ...sc('b'), yard: { w, d }, house, points: Array.from({ length: 1 + Math.floor(rnd() * 4) }, (_, k) => ({ name: `P${k}`, x: r(3, w - 3), y: r(3, d - 3), h: r(10, 70) })), heightLimit: r(15, 60), bands, mainBand: bands[0], bearing: rnd() < 0.5 ? null : r(0, 359), clearance: r(5, 10), canBuy: rnd() < 0.7, wireFt: rnd() < 0.5 ? null : r(20, 200), line: rnd() < 0.5 ? 'rg8x' : 'w551', lineFt: r(20, 150), random: { length: 'any', back: rnd() < 0.7 ? 'any' : 'coax' }, ground: ['average', 'sea', 'unsure'][Math.floor(rnd() * 3)] };
     const g = generate(i); assert.ok(g.candidates.length + g.rejected.length > 0);
     for (const c of g.candidates) { n++; kinds.add(c.kind); if (c.legs?.some(l => l.bend !== null)) bent++; let crosses = false;
-      for (const x of layout(c)) for (let q = 0; q <= 1; q += 0.05) { const e = { x: x.a.x + q * (x.b.x - x.a.x), y: x.a.y + q * (x.b.y - x.a.y), z: x.a.z + q * (x.b.z - x.a.z) };
+      for (const x of layout(c).filter(x => x.role !== 'coax')) for (let q = 0; q <= 1; q += 0.05) { const e = { x: x.a.x + q * (x.b.x - x.a.x), y: x.a.y + q * (x.b.y - x.a.y), z: x.a.z + q * (x.b.z - x.a.z) };
         assert.ok(e.x > 0 && e.y > 0 && e.x < w && e.y < d, `${c.name} leaves the lot`); assert.ok(e.z <= i.heightLimit + 0.01, `${c.name} too high`); assert.ok(e.z >= i.clearance - 0.3, `${c.name} too low: ${e.z} < ${i.clearance}`);
-        if (house && e.x > house.x && e.y > house.y && e.x < house.x + house.w && e.y < house.y + house.d) { crosses = true; const near = [c.at, c.second].filter(p => p && Math.hypot(p.x - e.x, p.y - e.y) < 9).map(p => p!.h - 2); assert.ok(e.z >= (near.length ? Math.min(house.h, ...near) - 0.3 : house.h + ROOF_GAP - 0.5), `${c.name} hits the roof: ${e.z} vs ${house.h}`); } }
+        if (house && e.x > house.x && e.y > house.y && e.x < house.x + house.w && e.y < house.y + house.d) { crosses = true; const near = [c.at, c.second, ...(c.rest ?? [])].filter(p => p && Math.hypot(p.x - e.x, p.y - e.y) < 9).map(p => p!.h - 2); assert.ok(e.z >= (near.length ? Math.min(house.h, ...near) - 0.3 : house.h + ROOF_GAP - 0.5), `${c.name} hits the roof: ${e.z} vs ${house.h}`); } }
       if (crosses) over++; if (!i.canBuy) { assert.equal(c.buy.length, 0); if (i.wireFt !== null) assert.ok(c.wireFt <= i.wireFt); } }
     for (const x of g.rejected) assert.match(x.reason, /^[A-Z].*\.$/);
     for (const m of g.moves) { moves++; const p = i.points.find(q => q.name === m.support)!; assert.ok(m.unlocks.length); assert.ok(Math.abs(Math.hypot(p.x - m.x, p.y - m.y) - m.feet) < 1.5);
       const j = { ...i, canBuy: true, points: i.points.map(q => (q === p ? { ...q, x: m.x, y: m.y } : q)) }, names = generate(j).candidates.map(c => c.name); assert.ok(m.unlocks.some(u => names.some(q => q.startsWith(u.replace(/vertical .*/, '')))), `moving did not help: ${m.unlocks}`); }
   }
-  assert.ok(n > 500 && bent > 30 && over > 30 && moves > 30, `${n} ${bent} ${over} ${moves}`); assert.deepEqual([...kinds].sort(), ['dipole', 'doublet', 'ocf', 'sloper', 'vee', 'vertical']);
+  assert.ok(n > 500 && bent > 30 && over > 30 && moves > 30, `${n} ${bent} ${over} ${moves}`); assert.deepEqual([...kinds].sort(), ['dipole', 'doublet', 'endfed', 'fan', 'loop', 'matched', 'ocf', 'random', 'sloper', 'vee', 'vertical']);
 });
 test('irregular lots and L-shaped houses: every wire stays inside the lines and off the roof', () => {
   // Rules written separately from the planner: cross every wire with every side.
@@ -58,7 +60,7 @@ test('200 crowded lots: no wire or support breaks the rule for a tree, building,
     const w = r(60, 160), d = r(70, 180), obstacles: Obstacle[] = [thing({ kind: 'tree', x: r(5, w - 5), y: r(5, d - 5), r: r(3, 14), h: r(12, 70) }), thing({ kind: 'building', x: r(0, w - 20), y: r(0, d - 20), w: r(8, 20), d: r(8, 20), h: r(8, 16) }), thing({ kind: 'area', x: r(0, w - 25), y: r(0, d - 25), w: r(6, 25), d: r(6, 25) })];
     if (rnd() < 0.7) { const y = rnd() < 0.5 ? r(-30, 5) : d + r(-5, 30); obstacles.push(thing({ kind: 'power', x: -10, y, x2: w + 10, y2: y + r(-8, 8) })); }
     const i: Input = { ...sc('e'), yard: { w, d }, house: null, obstacles, points: [{ name: 'A', x: r(4, w - 4), y: r(4, d - 4), h: r(20, 50) }, { name: 'B', x: r(4, w - 4), y: r(4, d - 4), h: r(15, 45) }], heightLimit: 60, bands: ['40', '20'], mainBand: '20' }, g = generate(i);
-    for (const c of g.candidates) { n++; const ups = [c.at, c.second].filter(p => p !== undefined);
+    for (const c of g.candidates) { n++; const ups = [c.at, c.second, ...(c.rest ?? [])].filter(p => p !== undefined);
       for (const o of obstacles) if (o.kind === 'power') for (const p of ups) { lines++; assert.ok(lineDist(o, p.x, p.y) >= p.h + 10 - 1e-6, `${p.name} could fall on the line`); }
       for (const x of layout(c)) for (let q = 0; q <= 1; q += 0.04) { const e = { x: x.a.x + q * (x.b.x - x.a.x), y: x.a.y + q * (x.b.y - x.a.y), z: x.a.z + q * (x.b.z - x.a.z) };
         for (const o of obstacles) {
@@ -135,7 +137,7 @@ test('a tuner is never assumed to match everything', () => {
   assert.equal(matchOf(30, 1, 'wide', z), 'hard'); assert.equal(matchOf(500, 1, 'wide', z), 'no'); assert.equal(matchOf(1.2, 6, 'wide', z), 'no', 'low SWR does not excuse a lossy line');
 });
 for (const id of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) test(`scenario ${id.toUpperCase()} gives checked, distinct, useful choices`, async () => {
-  const i = sc(id), p = new Planner(solve), out = await p.run(i); assert.ok(out.picks.length >= 3 && out.picks.length <= 5, String(out.picks.length));
+  const i = sc(id), p = new Planner(solve), out = await p.run(i); assert.ok(out.picks.length >= 3 && out.picks.length <= 6, String(out.picks.length));
   assert.equal(new Set(out.picks.map(a => a.c.name)).size, out.picks.length); assert.ok(out.others.length > 0);
   assert.ok(!JSON.stringify(out).toLowerCase().includes('linked')); for (const a of out.picks) { assert.ok(a.titles.length && a.why.length); for (const b of a.bands.filter(b => b.covered)) { assert.ok(['pass', 'sensitive'].includes(b.status!)); assert.ok(b.lossDb <= 3 && Number.isFinite(b.net)); } }
   const names = out.picks.map(a => a.c.kind);
@@ -155,3 +157,37 @@ test('an impossible yard gets reasons, not a forced answer', async () => {
 });
 test('cancel stops the work', async () => { const p = new Planner(async d => { p.cancel(); return solve(d); }); await assert.rejects(p.run(sc('b')), Cancelled); });
 test('failed simulations are reported, never ranked', async () => { const out = await new Planner(async () => { throw new Error('boom'); }).run(sc('b')); assert.equal(out.picks.length, 0); assert.ok(out.others.some(o => /failed: boom/.test(o.reason))); });
+
+const span = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+test('new shapes use exactly the wire they say, join up, and are fed where they say', () => {
+  const four: Input = { ...sc('b'), yard: { w: 150, d: 150 }, points: [[20, 20, 40], [130, 22, 38], [128, 130, 44], [22, 126, 36]].map(([x, y, h], k) => ({ name: `P${k}`, x, y, h })), bands: ['80', '40', '20', '10'], mainBand: '40' }; const kinds = new Set<string>();
+  for (const i of [four, sc('a'), sc('d'), sc('g'), { ...sc('g'), goal: 'dx' as const }, { ...sc('g'), random: { length: 'any' as const, back: 'coax' as const } }]) for (const c of generate(i).candidates) for (const L of [c.length, c.length * 0.98, c.length * 1.015]) {
+    if (!c.path && !c.fan) continue; kinds.add(c.loop ?? c.kind); const w = layout(c, L), total = w.filter(x => x.role !== 'coax').reduce((t, x) => t + span(x.a, x.b), 0);
+    if (c.path) { const p = c.path(L); assert.ok(Math.abs(total - (L + (c.backIs === 'wire' ? c.back! : 0))) < Math.max(0.4, 0.004 * L), `${c.name}: ${total} for ${L}`); const f = along(p, p.feedAt), m = w[0]; assert.ok(span(f, { x: (m.a.x + m.b.x) / 2, y: (m.a.y + m.b.y) / 2, z: (m.a.z + m.b.z) / 2 }) < 1.2, `${c.name} feed`);
+      const ends = w.flatMap(x => [x.a, x.b]), loose = ends.filter(e => ends.filter(q => span(e, q) < 0.01).length === 1).length; assert.equal(loose, p.closed ? 0 : 2, `${c.name} has ${loose} loose ends`); }
+    else assert.ok(Math.abs(total - L - c.fan!.reduce((t, d) => t + d.length, 0)) < 0.4, c.name);
+  }
+  assert.deepEqual([...kinds].sort(), ['delta', 'endfed', 'fan', 'level', 'random', 'square']);
+});
+test('running simulations side by side gives exactly the same plan', async () => {
+  const slow = async (d: string) => { await new Promise(r => setTimeout(r, d.length % 7)); return solve(d); }, strip = (p: Awaited<ReturnType<Planner['run']>>) => JSON.stringify([p.picks.map(a => [a.c.name, a.length, a.score, a.why, a.tradeoffs, a.bands.map(b => [b.band.id, b.net, b.swr])]), p.others, p.notices, p.moves, p.simulations]);
+  assert.equal(strip(await new Planner(slow, 4).run(sc('b'))), strip(await new Planner(solve).run(sc('b'))));
+});
+test('every wanted band gets its own dipole, not only the first three', () => { const names = generate({ ...sc('b'), yard: { w: 200, d: 200 }, points: [{ name: 'Mast', x: 100, y: 100, h: 50 }], entry: { x: 90, y: 90 }, bands: BANDS.map(b => b.id), mainBand: '20' }).candidates.map(c => c.name); for (const b of BANDS) assert.ok(names.includes(`${b.label} dipole, inverted-V`), b.label); });
+test('random wires: one length, coax only, or none, as asked', async () => {
+  const at = (random: Input['random']) => generate({ ...sc('b'), random }).candidates.filter(c => c.kind === 'random'); assert.equal(at({ length: 'none', back: 'any' }).length, 0);
+  assert.deepEqual(new Set(at({ length: 58, back: 'any' }).map(c => c.length)), new Set([58])); assert.deepEqual(new Set(at({ length: 58, back: 'any' }).map(c => c.back)), new Set([13, 29]));
+  for (const c of at({ length: 'any', back: 'coax' })) { assert.equal(c.backIs, 'coax'); const end = c.path!(c.length).pts[0]; assert.ok(Math.hypot(end.x - 25, end.y - 20) < 0.01, 'the coax runs to the station'); }
+  const p = await new Planner(solve).run({ ...sc('b'), random: { length: 84, back: 'coax' } }), shown = p.picks.find(a => a.c.kind === 'random'), left = p.others.find(o => o.name.startsWith('84 ft random wire')); assert.ok(shown || left, 'a length that was asked for is always answered');
+  assert.ok(!at({ length: 'any', back: 'any' }).some(c => c.length < 34), 'nothing under a quarter wave on 40 m');
+});
+test('transformer loss: as stated into its rated load, more into a higher impedance, less into a lower one', () => {
+  const at = (r: number) => lossy({ r, x: 0 }, 1).lossDb; assert.ok(Math.abs(at(50) - 1) < 1e-9); assert.ok(at(200) > 2 && at(12) < 0.4);
+  const c = chain({ r: 7350, x: 0 }, 7.1, [{ ratio: 49, lossDb: 1 }]); assert.ok(swr(c.zIn) < 3 && Math.abs(c.lossDb - at(150)) < 1e-9); assert.equal(chain({ r: 100, x: 0 }, 7.1, [{ ratio: 2 }]).lossDb, 0);
+});
+test('feedpoints in parallel: impedance is one volt over the total current', async () => {
+  const leg = (az: number): M.Leg => ({ az, droop: 20, bendAt: null, bend: null }), far = M.fan({ f: 14.15, apex: 12, gap: 0, dipoles: [{ length: 10, legs: [leg(0), leg(180)] }] }), one = (await solve(M.deck(far, { ground: null, freqs: { start: 14.15 } }))).points[0].z;
+  const apart: M.Model = { ...far, wires: [...far.wires, ...far.wires.map(w => ({ ...w, a: [w.a[0] + 3000, w.a[1], w.a[2]] as M.Vec, b: [w.b[0] + 3000, w.b[1], w.b[2]] as M.Vec }))], also: [{ wire: far.wires.length + 1, seg: 1 }] }, two = (await solve(M.deck(apart, { ground: null, freqs: { start: 14.15 } }))).points[0].z;
+  assert.ok(Math.hypot(two.r - one.r / 2, two.x - one.x / 2) < 0.02 * Math.hypot(one.r, one.x), `${two.r} ${two.x} against half of ${one.r} ${one.x}`);
+});
+test('the random wire table has a row per length and never fills a gap with a number', () => { for (const t of Object.values(RANDOM_TABLE)) { assert.equal(t.length, RANDOM.length); t.forEach((r, k) => { assert.equal(r.length, BANDS.length); BANDS.forEach((b, q) => assert.equal(r[q] === null, RANDOM[k] < (0.98 * 0.25 * 983.571) / b.f, `${RANDOM[k]} ft ${b.label}`)); }); } });

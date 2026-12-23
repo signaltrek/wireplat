@@ -3,16 +3,19 @@ import * as G from './gates.ts';
 import type { Ground, Line } from './data.ts';
 import type { NecResult, Z } from './nec-output.ts';
 import { feedline } from './line.ts';
-/** A length of line, or an ideal transformer (balun) that divides impedance by ratio and loses nothing. */
+/** A length of line, or a transformer (balun or unun) that divides impedance by ratio. lossDb, if any, is its assumed loss into the load it is made for. */
 export type LineRun = { line: Line; feet: number };
-export type Section = LineRun | { ratio: number };
+export type Section = LineRun | { ratio: number; lossDb?: number };
 export const isRun = (s: Section): s is LineRun => 'line' in s;
 export type Solve = (deck: string) => Promise<NecResult>;
 export type Evaluation = { status: 'pass' | 'sensitive' | 'fail'; checks: G.Check[]; z?: Z; peak?: number; average?: number; best?: number; lossDb?: number; zAtStation?: Z; net?: number; result?: NecResult };
+/** Core loss follows the voltage, so it acts as a resistor across the winding. The resistor is sized to lose the stated
+ *  amount into a 50-ohm load. A higher load impedance then loses more, and a lower one less. */
+export function lossy(z: Z, lossDb: number) { const g = (10 ** (lossDb / 10) - 1) / 50, m = z.r * z.r + z.x * z.x, G = z.r / m + g, B = -z.x / m, d = G * G + B * B; return { zIn: { r: G / d, x: -B / d }, lossDb: 10 * Math.log10(G / (z.r / m)) }; }
 /** Antenna end first. parts is the loss in each length of line, in order; volts the highest RMS voltage on each, with 1 W leaving the radio end. */
 export function chain(z: Z, f: number, sections: Section[]) {
   let lossDb = 0, zIn = z; const parts: number[] = [], raw: number[] = [];
-  for (const s of sections) { if (!isRun(s)) { zIn = { r: zIn.r / s.ratio, x: zIn.x / s.ratio }; continue; } const r = feedline(zIn, s.line, f, s.feet); lossDb += r.lossDb; parts.push(r.lossDb); raw.push(r.volts1W); zIn = r.zIn; }
+  for (const s of sections) { if (!isRun(s)) { zIn = { r: zIn.r / s.ratio, x: zIn.x / s.ratio }; if (s.lossDb) { const t = lossy(zIn, s.lossDb); lossDb += t.lossDb; zIn = t.zIn; } continue; } const r = feedline(zIn, s.line, f, s.feet); lossDb += r.lossDb; parts.push(r.lossDb); raw.push(r.volts1W); zIn = r.zIn; }
   // Each line gets what is left after the lines between it and the radio.
   const volts = raw.map((v, k) => v * 10 ** (-parts.slice(k + 1).reduce((t, x) => t + x, 0) / 20));
   return { lossDb, zIn, parts, volts };
