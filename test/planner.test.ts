@@ -156,6 +156,7 @@ test('an impossible yard gets reasons, not a forced answer', async () => {
   assert.equal(out.picks.length, 0); assert.ok(out.others.length >= 3);
 });
 test('cancel stops the work', async () => { const p = new Planner(async d => { p.cancel(); return solve(d); }); await assert.rejects(p.run(sc('b')), Cancelled); });
+test('a solver that never loads stops the planner with its reason, instead of "nothing fits"', async () => { let n = 0; await assert.rejects(new Planner(async () => { n++; const e = new Error('The solver file could not be loaded (403)'); e.name = 'SolverUnavailable'; throw e; }, 3).run(sc('b')), /could not be loaded \(403\)/); assert.ok(n <= 3, 'it does not keep trying'); });
 test('failed simulations are reported, never ranked', async () => { const out = await new Planner(async () => { throw new Error('boom'); }).run(sc('b')); assert.equal(out.picks.length, 0); assert.ok(out.others.some(o => /failed: boom/.test(o.reason))); });
 
 const span = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);

@@ -41,6 +41,8 @@ function judge(c: Candidate, i: Input, b: Band, r: NecResult): BandResult {
 }
 export type Progress = (p: { stage: string; done: number; total: number }) => void;
 export class Cancelled extends Error {}
+/** Nothing more can be simulated: stopped by the user, or the solver never loaded. A single failed simulation is not fatal. */
+const fatal = (e: unknown) => e instanceof Cancelled || (e as Error)?.name === 'SolverUnavailable';
 export class Planner {
   simulations = 0; private cache = new Map<string, NecResult>(); private assessed: Assessed[] = []; private rejected: Rejection[] = []; private moves: Move[] = []; private raw: Solve; private input!: Input; private stop = false; private mine: Assessed | null = null; private mineError = ''; /** Random wires that work on none of the bands. */ private dud: string[] = []; private lanes: number; private going = new Map<string, Promise<NecResult>>();
   /** lanes is how many simulations the solver can run at once. The answer does not depend on it. */
@@ -100,13 +102,13 @@ export class Planner {
         const { c, length } = await this.tune(first), rs: BandResult[] = [];
         for (const b of bands) if (G.geometryChecks(buildModel(c, b.f, M.NORMAL, length), b.f, groundOf(i)).every(k => k.ok)) rs.push(judge(c, i, b, await this.solve(this.deck(c, length, b))));
         return rs.some(r => r.covered) ? { c, length, bands: rs, refined: false } : { name: c.name, reason: noBand(rs, i, c) };
-      } catch (e) { if (e instanceof Cancelled) throw e; return { name: first.name, reason: `The simulation failed: ${(e as Error).message}.` }; } finally { progress({ stage: `Tried ${first.name}`, done: ++done, total: g.candidates.length + 3 }); }
+      } catch (e) { if (fatal(e)) throw e; return { name: first.name, reason: `The simulation failed: ${(e as Error).message}.` }; } finally { progress({ stage: `Tried ${first.name}`, done: ++done, total: g.candidates.length + 3 }); }
     });
     for (const t of tried) if ('c' in t) this.assessed.push(t); else this.rejected.push(t); this.dud = g.candidates.filter((c, k) => c.kind === 'random' && !('c' in tried[k])).map(c => c.name);
     this.mine = null; this.mineError = '';
     if (i.mine) {
       progress({ stage: 'Simulating the antenna you have', done: g.candidates.length, total: g.candidates.length + 3 });
-      try { this.mine = await this.assessMine(i); } catch (e) { if (e instanceof Cancelled) throw e; this.mineError = (e as Error).message; }
+      try { this.mine = await this.assessMine(i); } catch (e) { if (fatal(e)) throw e; this.mineError = (e as Error).message; }
     }
     return this.rank(i.weights, progress);
   }

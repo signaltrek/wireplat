@@ -1,6 +1,6 @@
 {
   "name": "wireplat",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "description": "Finds which HF antennas fit a property, using real NEC-2 simulation in the browser",
   "license": "GPL-3.0-or-later",
@@ -11,6 +11,7 @@
     "test": "node --test test/*.test.ts",
     "scan": "node scripts/scan.ts",
     "scenarios": "node scripts/scenarios.ts",
-    "build:web": "node web/build.ts"
+    "build:web": "node web/build.ts",
+    "build:wp": "node wp/build.ts"
   }
 }

@@ -1,0 +1,9 @@
+/** Puts the planner inside its own shadow root on a WordPress page. The theme's styles stay out and ours stay in. */
+import type { Env } from '../web/env.ts'; import { siteTheme } from './theme.ts';
+declare const PAGE_CSS: string, PAGE_HTML: string, FILES: Record<string, string>;
+export const host = document.querySelector<HTMLElement>('.wireplat-app')!, base = host.dataset.base!;
+/** Fetches a plugin file and says plainly what went wrong if the host will not serve it. A failure is not remembered, so trying again works. */
+export function lazy(name: string): () => Promise<ArrayBuffer> { let got: Promise<ArrayBuffer> | null = null; return () => (got ??= fetch(base + FILES[name]).then(r => { if (!r.ok) throw new Error(`The solver file could not be loaded (${r.status})`); return r.arrayBuffer(); }).catch(e => { got = null; throw e; })); }
+export function open(e: HTMLElement, css: string, html: string) { const root = e.attachShadow({ mode: 'open' }); siteTheme(e); root.innerHTML = `<style>${css}</style><div class="page">${html}</div>`; return root; }
+const root = open(host, PAGE_CSS, PAGE_HTML), wasm = lazy('nec2c.wasm');
+(globalThis as unknown as { WIREPLAT: Env }).WIREPLAT = { root, worker: base + FILES['solver.js'], wasm, canPrint: true };

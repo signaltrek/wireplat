@@ -1,0 +1,44 @@
+# WordPress plugin
+
+Version 0.8.0 is a test build for one unlisted page. It is the whole planner, packaged to find out whether the hosting delivers it properly.
+
+## Install
+
+1. In WordPress, go to Plugins, Add Plugin, Upload Plugin, and choose `wireplat-0.8.0.zip`. Install and activate it.
+2. Make a new page. Add a Shortcode block with `[wireplat]` and a second one with `[wireplat_check]`.
+3. Set the page's visibility to Password protected, so it can be opened on a phone without logging in. Publish it, and leave it out of the menus.
+4. Open the page, press "Run the check", then "Copy the report". Do this on each device that matters.
+
+`[wireplat theme="light"]` or `"dark"` overrides the automatic match to the page background. The page asks search engines to stay away until the shortcode is `[wireplat public="yes"]`.
+
+## Go back
+
+- **Hide it:** deactivate the plugin. The page then shows the plain shortcode text.
+- **Remove it:** delete the plugin, then the page. It adds no settings, tables or scheduled jobs, so nothing is left.
+- **Return to an older version:** upload that ZIP and choose "Replace current with uploaded".
+
+If a new version seems not to appear, clear the site's cache in the hosting dashboard. Script addresses change with each version, but the page around them may be cached.
+
+## How it fits into the site
+
+- Files load only on a page that holds one of the shortcodes.
+- The planner lives in a shadow root. The theme's styles cannot reach it, and its styles and element ids cannot reach the theme or other tools.
+- The server delivers static files and nothing else. Every calculation runs in the visitor's browser, and the lot is kept in that browser's local storage.
+- The solver file is fetched only when someone asks for a plan.
+
+## Tested here
+
+WordPress 7.2 with Twenty Twenty-Five on PHP 8.3, installed from the ZIP by WordPress's own installer:
+
+- Works at desktop and phone width, with a dark phone on a light site, and keeps the lot after a reload
+- No Wireplat files on other pages, and no new settings or tables
+- Blocked or missing files stop the planner with the reason, and it recovers when they come back
+- Deactivating shows the shortcode text, and deleting leaves nothing
+
+Not tested here: EasyWP itself, its cache, Safari inside WordPress, and other plugins on the site.
+
+## Build
+
+    npm i --no-save esbuild@0.28.2 && npm run build:wp
+
+The ZIP is written to `dist/`. The build works out the answers the hosting check expects, using the same solver.
