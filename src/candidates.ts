@@ -29,7 +29,7 @@ export type Candidate = {
   /** Bearing of the sloping top wire when a vertical is too tall for its support (inverted-L). */
   topAz?: number;
   /** Shapes that are not two legs from a feedpoint: every corner of the wire, in yard feet, for a given length. */
-  path?: (length: number) => Path; /** Feet of counterpoise wire, or of coax doing that job, ahead of an end feed. */ back?: number; backIs?: 'wire' | 'coax';
+  path?: Lay; /** Feet of counterpoise wire, or of coax doing that job, ahead of an end feed. */ back?: number; backIs?: 'wire' | 'coax';
   /** The shorter dipoles of a fan, longest first. The main legs belong to the longest. */
   fan?: { band: Band; length: number; legs: [M.Leg, M.Leg] }[];
   /** Upright delta, upright rectangle, or level loop. */
@@ -38,6 +38,8 @@ export type Candidate = {
   length: number; apex: number; feed: P3; lineFt: number; sections: Section[]; lineIds: string[]; needsWideTuner: boolean; buy: string[]; wireFt: number; supports: number; effort: number;
 };
 /** feedAt is feet along the wire from the first corner. */
+/** Corners for a length of wire. rise scales the height of what holds it up, to see what a wrong height guess would do. */
+export type Lay = (length: number, rise?: number) => Path;
 export type Path = { pts: P3[]; closed: boolean; feedAt: number };
 export type Rejection = { name: string; reason: string };
 /** Shifting one support so that antennas which do not fit now would. */
@@ -141,7 +143,9 @@ function runOk(i: Input, pts: P3[], low: number, from: Point[]) {
 }
 /** Rope between two points may cross a roof, but not a tree, a no-wire area or a power line. */
 const ropeOk = (i: Input, a: P3, b: P3, from: Point) => { const d = Math.hypot(b.x - a.x, b.y - a.y); for (let s = 0; s <= d; s += 2) { const t = d ? s / d : 0, q = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t }; if (!i.obstacles.every(o => obstacleOk(o, q, from))) return false; } return true; };
-export type EndFit = { feed: P3; azimuth: number; path: (L: number) => Path; back: number; tail: boolean };
+/** The slope that lets a leg reach the same end or knee from a different height, with the same length of wire. */
+function relean(l: M.Leg, len: number, from: number, to: number): M.Leg { const d = l.bendAt !== null && l.bendAt < len ? l.bendAt : len, s = Math.sin(rad(l.droop)) + (to - from) / d; return { ...l, droop: (Math.asin(Math.max(-1, Math.min(1, s))) * 180) / Math.PI }; }
+export type EndFit = { feed: P3; azimuth: number; path: Lay; back: number; tail: boolean };
 /** An end-fed wire from a low feedpoint up to a support, and on past it if the wire is longer than that.
  *  back is the counterpoise in feet, or null when the coax does that job: it is then drawn straight to the station at feedpoint height. */
 export function fitEnd(i: Input, p: Point, L: number, back: number | null, low: number, h = heightAt(i, p), thorough = false): EndFit | null {
@@ -155,29 +159,32 @@ export function fitEnd(i: Input, p: Point, L: number, back: number | null, low: 
       if (!legOk(i, { az, droop: slope, bendAt: null, bend: null }, up, top, low, p)) continue;
       let leg: M.Leg | null = null; if (!straight) { beyond ??= legOptions(i, p, top, len - up, low, thorough); if (!beyond.length) break; let lc = Infinity; for (const o of beyond) { const t = Math.abs(o.l.az - az), plan = Math.min(t, 360 - t), c = o.cost + (180 - plan) / 25; if (plan >= 90 && c < lc) { lc = c; leg = o.l; } } if (!leg) continue; cost += lc; if (cost >= bc) continue; }
       const toStation = (Math.atan2(i.entry.x - f.x, i.entry.y - f.y) * 180) / Math.PI, dir = back === null ? toStation : [0, 30, -30, 60, -60, 90, -90].map(a => az + a).find(a => legOk(i, { az: a, droop: 0, bendAt: null, bend: null }, back, f, low, p)); if (dir === undefined) continue;
-      const n = back ?? away, end = { ...step(f, dir, n), z }, u = (s: number): P3 => ({ x: f.x + ((top.x - f.x) * s) / up, y: f.y + ((top.y - f.y) * s) / up, z: z + ((h - z) * s) / up }), l = leg;
-      bc = cost; best = { feed: f, azimuth: ((az % 180) + 180) % 180, back: n, tail: !straight, path: x => ({ closed: false, feedAt: n, pts: !l || x <= up ? [end, f, u(Math.min(x, up))] : [end, f, top, ...(l.bendAt !== null && l.bendAt < x - up - 0.5 ? [legAt(l, l.bendAt, top)] : []), legAt(l, x - up, top)] }) };
+      const n = back ?? away, end = { ...step(f, dir, n), z }, l = leg;
+      bc = cost; best = { feed: f, azimuth: ((az % 180) + 180) % 180, back: n, tail: !straight, path: (x, rise = 1) => {
+        const T = { ...top, z: h * rise }, slant = rise === 1 ? up : Math.hypot(run, T.z - z), on = (s: number): P3 => ({ x: f.x + ((T.x - f.x) * s) / slant, y: f.y + ((T.y - f.y) * s) / slant, z: z + ((T.z - z) * s) / slant }); if (x <= slant) return { closed: false, feedAt: n, pts: [end, f, on(x)] };
+        const past = x - slant; if (!l) return { closed: false, feedAt: n, pts: [end, f, T, { ...T, z: T.z - past }] }; // a wire that only just reached the top has a little to spare on a lower one
+        const k = rise === 1 ? l : relean(l, past, h, T.z); return { closed: false, feedAt: n, pts: [end, f, T, ...(k.bendAt !== null && k.bendAt < past - 0.5 ? [legAt(k, k.bendAt, T)] : []), legAt(k, past, T)] }; } };
     }
   }
   return best;
 }
-export type LoopFit = { azimuth: number; path: (L: number) => Path; top: number; low: number };
+export type LoopFit = { azimuth: number; path: Lay; top: number; low: number };
 /** Flattest upright loop worth hanging: its height as a share of the wire. An equal-sided triangle is 0.289. */
 const FLAT = 0.2;
 /** An upright triangle hung from its top corner, bottom side level. */
 export function fitDelta(i: Input, p: Point, L: number, low: number, side: boolean, h = heightAt(i, p)): LoopFit | null {
-  const at = (x: number, az: number): Path => { const v = Math.min(h - low - 0.1, x * Math.sqrt(3) / 6), b = (x * x - 4 * v * v) / (2 * x), a = (x - b) / 2, z = h - v; return { closed: true, feedAt: side ? x / 4 : a + b / 2, pts: [{ x: p.x, y: p.y, z: h }, { ...step(p, az, b / 2), z }, { ...step(p, az, -b / 2), z }] }; };
+  const at = (x: number, az: number, rise = 1): Path => { const H = h * rise, v = Math.min(H - low - 0.1, x * Math.sqrt(3) / 6), b = (x * x - 4 * v * v) / (2 * x), a = (x - b) / 2, z = H - v; return { closed: true, feedAt: side ? x / 4 : a + b / 2, pts: [{ x: p.x, y: p.y, z: H }, { ...step(p, az, b / 2), z }, { ...step(p, az, -b / 2), z }] }; };
   if (h - low - 0.1 < FLAT * L * 1.03) return null; const order = [...AZ, ...AZ5, ...Array.from({ length: 180 }, (_, k) => k)].filter(a => a < 180), want = i.bearing === null ? null : (i.bearing + 90) % 180; if (want !== null) order.sort((a, b) => off(a, want) - off(b, want));
-  for (const az of order) { const t = at(L * 1.03, az).pts; if (runOk(i, [...t, t[0]], low, [p])) return { azimuth: az, path: x => at(x, az), top: h, low: at(L, az).pts[1].z }; }
+  for (const az of order) { const t = at(L * 1.03, az).pts; if (runOk(i, [...t, t[0]], low, [p])) return { azimuth: az, path: (x, rise) => at(x, az, rise), top: h, low: at(L, az).pts[1].z }; }
   return null;
 }
 /** An upright rectangle between two supports, square if there is room. */
 export function fitSquare(i: Input, a: Point, b: Point, L: number, low: number, side: boolean): LoopFit | null {
   const S = Math.hypot(a.x - b.x, a.y - b.y), z = Math.min(a.h, b.h), az = ((Math.atan2(b.x - a.x, b.y - a.y) * 180) / Math.PI + 360) % 360, max = L * 1.03; if (S < 8) return null;
   const v = Math.min(z - low - 0.1, max / 4), w = max / 2 - v; let W = w, V = v; if (w > S - 4) { W = S - 4; V = max / 2 - W; } if (V > z - low - 0.05 || V / W < 0.4 || V / W > 2.5) return null; const r = V / W;
-  const at = (x: number, mid: number): Path => { const wd = x / 2 / (1 + r), ht = wd * r, q = (s: number, d: number): P3 => ({ ...step(a, az, mid + s), z: z - d }), near = Math.hypot(a.x - i.entry.x, a.y - i.entry.y) < Math.hypot(b.x - i.entry.x, b.y - i.entry.y); const pts = [q(-wd / 2, 0), q(wd / 2, 0), q(wd / 2, ht), q(-wd / 2, ht)]; return { closed: true, feedAt: side ? (near ? 2 * wd + 1.5 * ht : wd + ht / 2) : 1.5 * wd + ht, pts }; };
+  const at = (x: number, mid: number, rise = 1): Path => { const wd = x / 2 / (1 + r), ht = wd * r, q = (s: number, d: number): P3 => ({ ...step(a, az, mid + s), z: z * rise - d }), near = Math.hypot(a.x - i.entry.x, a.y - i.entry.y) < Math.hypot(b.x - i.entry.x, b.y - i.entry.y); const pts = [q(-wd / 2, 0), q(wd / 2, 0), q(wd / 2, ht), q(-wd / 2, ht)]; return { closed: true, feedAt: side ? (near ? 2 * wd + 1.5 * ht : wd + ht / 2) : 1.5 * wd + ht, pts }; };
   const mids: number[] = []; for (let m = W / 2 + 2; m <= S - W / 2 - 2 + 1e-9; m += 2) mids.push(m); mids.sort((x, y) => Math.abs(x - S / 2) - Math.abs(y - S / 2));
-  for (const m of mids) { const t = at(max, m).pts; if (runOk(i, [...t, t[0]], low, [a, b]) && ropeOk(i, { ...a, z: a.h }, t[0], a) && ropeOk(i, { ...b, z: b.h }, t[1], b)) return { azimuth: az % 180, path: x => at(x, m), top: z, low: at(L, m).pts[2].z }; }
+  for (const m of mids) { const t = at(max, m).pts; if (runOk(i, [...t, t[0]], low, [a, b]) && ropeOk(i, { ...a, z: a.h }, t[0], a) && ropeOk(i, { ...b, z: b.h }, t[1], b)) return { azimuth: az % 180, path: (x, rise) => at(x, m, rise), top: z, low: at(L, m).pts[2].z }; }
   return null;
 }
 /** A level loop pulled out toward three or four supports, with a corner facing each. */
@@ -185,7 +192,7 @@ export function fitLevel(i: Input, posts: Point[], L: number, low: number): Loop
   const n = posts.length, cx = posts.reduce((t, p) => t + p.x, 0) / n, cy = posts.reduce((t, p) => t + p.y, 0) / n, cz = posts.reduce((t, p) => t + p.h, 0) / n, ring = [...posts].sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
   const first = ring.reduce((k, p, q) => (Math.hypot(p.x - i.entry.x, p.y - i.entry.y) < Math.hypot(ring[k].x - i.entry.x, ring[k].y - i.entry.y) ? q : k), 0), order = [...ring.slice(first), ...ring.slice(0, first)], per = order.reduce((t, p, k) => { const q = order[(k + 1) % n]; return t + Math.hypot(p.x - q.x, p.y - q.y, p.h - q.h); }, 0);
   const area = Math.abs(order.reduce((t, p, k) => { const q = order[(k + 1) % n]; return t + p.x * q.y - q.x * p.y; }, 0)) / 2; if (area / per ** 2 < 0.025) return null; const most = Math.min(...order.map(p => 1 - 2 / Math.hypot(p.x - cx, p.y - cy, p.h - cz))); if ((L * 1.03) / per > most) return null;
-  const at = (x: number): Path => { const s = x / per; return { closed: true, feedAt: 0, pts: order.map(p => ({ x: cx + s * (p.x - cx), y: cy + s * (p.y - cy), z: cz + s * (p.h - cz) })) }; }, t = at(L * 1.03).pts;
+  const at = (x: number, rise = 1): Path => { const s = x / per; return { closed: true, feedAt: 0, pts: order.map(p => ({ x: cx + s * (p.x - cx), y: cy + s * (p.y - cy), z: rise * (cz + s * (p.h - cz)) })) }; }, t = at(L * 1.03).pts;
   if (!runOk(i, [...t, t[0]], low, order) || !order.every((p, k) => ropeOk(i, { x: p.x, y: p.y, z: p.h }, at(L).pts[k], p))) return null; const z = at(L).pts.map(q => q.z); return { azimuth: 0, path: at, top: Math.max(...z), low: Math.min(...z) };
 }
 /** The point s feet along a path. */
@@ -327,7 +334,7 @@ export function generate(i: Input): { candidates: Candidate[]; rejected: Rejecti
     const low = floorFt(i, lowBand).ft, extra = { kind, tuned, angle: 0, split: 0.5, radials: 0, base: 0, length: L, backIs: backFt === null ? ('coax' as const) : ('wire' as const) }; let done = false;
     search: for (const thorough of [false, true]) for (const p of pts) { const r = fitEnd(i, p, L, backFt, low, p.h, thorough); if (!r) continue; const top = Math.max(...r.path(L).pts.map(q => q.z)); add({ ...extra, name: `${name}, from the ground up`, at: p, azimuth: r.azimuth, path: r.path, back: r.back, apex: top, feed: r.feed, wireFt: L + (backFt ?? 0), supports: 1 }); done = true; break search; }
     if (backFt !== null) for (const [a, b] of pairs.flatMap(([a, b]) => [[a, b], [b, a]] as const)) {
-      const S = Math.hypot(a.x - b.x, a.y - b.y, a.h - b.h), at = (x: number): Path => { const t = Math.min(1, Math.min(S - 2, x) / S), k = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.h + (b.h - a.h) * t }, rest = x - (S - 2); return { closed: false, feedAt: backFt, pts: [{ x: a.x, y: a.y, z: a.h - backFt }, { x: a.x, y: a.y, z: a.h }, k, ...(rest > 0.5 ? [{ ...k, z: k.z - rest }] : [])] }; };
+      const S = Math.hypot(a.x - b.x, a.y - b.y, a.h - b.h), at = (x: number, rise = 1): Path => { const t = Math.min(1, Math.min(S - 2, x) / S), k = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: (a.h + (b.h - a.h) * t) * rise }, rest = x - (S - 2); return { closed: false, feedAt: backFt, pts: [{ x: a.x, y: a.y, z: a.h * rise - backFt }, { x: a.x, y: a.y, z: a.h * rise }, k, ...(rest > 0.5 ? [{ ...k, z: k.z - rest }] : [])] }; };
       if (S < 12 || L - S > 0.5 * L || !runOk(i, at(L * 1.02).pts, low, [a, b]) || !ropeOk(i, { x: a.x, y: a.y, z: a.h }, { x: b.x, y: b.y, z: b.h }, a)) continue;
       add({ ...extra, name: `${name}, between two supports`, at: a, second: b, azimuth: (((Math.atan2(b.x - a.x, b.y - a.y) * 180) / Math.PI) + 360) % 180, path: at, back: backFt, apex: Math.max(...at(L).pts.map(q => q.z)), feed: { x: a.x, y: a.y, z: a.h }, wireFt: L + backFt, supports: 2 }); done = true; break;
     }
@@ -406,6 +413,16 @@ export function buildModel(c: Candidate, f: number, density: number, length = c.
   if (c.kind === 'vertical') return rotate(M.elevatedVertical({ f, density, height: L, radial: 0.25 * wavelength(c.tuned[0].f), base: c.base * FT, radials: c.radials, ...(c.topAz === undefined ? {} : { top: { length: L - (c.apex - c.base) * FT, az: c.topAz - c.azimuth, droop: TOP_DROOP } }) }), c.azimuth);
   if (c.legs) return { ...M.bentDipole({ f, density, length: L, split: c.split, apex, legs: meters(c.legs) }), name: c.name };
   return M.dipole({ f, density, azimuth: c.azimuth, length: L, height: apex, slope: c.angle });
+}
+/** The same antenna if what holds it up is really rise times as high. The wire keeps its length, and ends tied off low stay where they are. */
+export function atHeight(c: Candidate, rise: number, length = c.length): Candidate {
+  if (rise === 1) return c;
+  if (c.path) { const lay = c.path, path: Lay = L => lay(L, rise), p = path(length); return { ...c, path, feed: along(p, p.feedAt), apex: Math.max(...p.pts.map(q => q.z)) }; }
+  if (c.kind === 'vertical') return c.topAz === undefined ? c : { ...c, apex: Math.min(c.apex * rise, c.base + 0.98 * length) }; // a straight one stands below its support's top
+  if (c.kind === 'sloper') { const s = Math.sin(rad(c.angle)), top = c.apex + (length / 2) * s, low = c.apex - (length / 2) * s, t = Math.min(1, (top * rise - low) / length), apex = low + (length / 2) * t; return { ...c, angle: (Math.asin(t) * 180) / Math.PI, apex, feed: { ...c.feed, z: apex } }; }
+  const apex = c.apex * rise, lean = (l: M.Leg, len: number): M.Leg => (c.second ? { ...l, droop: (Math.asin(Math.sin(rad(l.droop)) * rise) * 180) / Math.PI } : relean(l, len, c.apex, apex)), legs = c.legs!.map((l, k) => lean(l, legFeet(c, k as 0 | 1, length))) as [M.Leg, M.Leg];
+  // A fan's shorter wires are tied off to follow the longest.
+  return { ...c, apex, feed: { ...c.feed, z: apex }, legs, ...(c.fan ? { fan: c.fan.map(d => ({ ...d, legs: d.legs.map((l, k) => ({ ...l, droop: Math.max(-80, Math.min(80, l.droop + legs[k].droop - c.legs![k].droop)) })) as [M.Leg, M.Leg] })) } : {}) };
 }
 /** Length of one leg in feet. */
 export const legFeet = (c: Candidate, k: 0 | 1, length = c.length) => length * (k ? 1 - c.split : c.split);

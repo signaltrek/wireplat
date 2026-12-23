@@ -21,6 +21,8 @@ Up to six antennas are listed, one per type: all half-wave dipoles for one band 
 
 The tuner limits, the 3 dB loss limit, the 8 dB scale and the effort points are design choices, not physics. They are in `src/planner.ts` and `src/candidates.ts`.
 
+The guess test ranks the listed antennas again with the same scores and weights, one wrong guess at a time. A change of 1 dB is treated as the smallest worth mentioning.
+
 Coax used after ladder line is the type chosen on the form. Too much voltage on it is a warning and does not change the ranking.
 
 An antenna already up is compared, never ranked. The difference shown is gain for the chosen goal after line loss, suggestion minus existing.

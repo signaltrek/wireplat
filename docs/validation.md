@@ -1,4 +1,4 @@
-# Validation, version 0.8.1
+# Validation, version 0.9.0
 
 | Test | Result |
 | --- | --- |
@@ -8,6 +8,17 @@
 | Convergence when segments double | 313 pass, 56 pass as "sensitive", 1 fails |
 
 **Sensitive** means impedance moves more than 5% but feedline loss moves less than 0.1 dB. They are long wires near a full-wave feedpoint, and end-fed wires on every band. Show their impedance as approximate. The one failure is a 20/15/10 m fan on 10 m, 0.12 dB against a limit of 0.10. The planner does not count a band that fails.
+
+## What if, and how sure
+
+- **What if** runs a second, complete plan. Each plan is tuned and passes the same checks on its own, and the two are then compared. Gains are not compared when the goal or direction differs.
+- **The guess test** changes one thing at a time: every support 10% lower or higher, every wire 2% shorter or longer, very poor or very good soil. Nothing is tuned again.
+- **When a support is lower,** the wire keeps its length and low ends stay where they are tied, so the slopes change. A test checks this on every type of antenna, on five lots.
+- **Changes are measured on one mesh.** Each case is compared with the planned antenna at the same segment count, and the difference is added to the fully checked value. The nudged models pass the geometry checks but not the convergence check.
+- **Scores keep their meaning.** With nothing nudged, the test gives the same scores as the plan. The two soil cases agree with the soil range in the band table within 0.12 dB.
+- **What it leaves out:** two wrong guesses at once, wrong positions, feedline length, and anything the model leaves out.
+
+As an independent check on one result, a 20 m inverted-V was solved alone from 30 to 70 ft. Its average low-angle gain rises 2.5 dB from 30 to 40 ft, 0.4 dB from 40 to 50 ft, and falls slightly above that. The planner's "a taller mast hardly helps here" is that effect.
 
 ## The same answer on every device
 

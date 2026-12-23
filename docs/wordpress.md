@@ -1,10 +1,10 @@
 # WordPress plugin
 
-Version 0.8.1 is a test build for one unlisted page. It is the whole planner, packaged to find out whether the hosting delivers it properly.
+Version 0.9.0 is a test build for one unlisted page. It is the whole planner, packaged to find out whether the hosting delivers it properly.
 
 ## Install
 
-1. In WordPress, go to Plugins, Add Plugin, Upload Plugin, and choose `wireplat-0.8.1.zip`. Install and activate it.
+1. In WordPress, go to Plugins, Add Plugin, Upload Plugin, and choose `wireplat-0.9.0.zip`. Install and activate it.
 2. Make a new page. Add a Shortcode block with `[wireplat]` and a second one with `[wireplat_check]`.
 3. Set the page's visibility to Password protected, so it can be opened on a phone without logging in. Publish it, and leave it out of the menus.
 4. Open the page, press "Run the check", then "Copy the report". Do this on each device that matters.

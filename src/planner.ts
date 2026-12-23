@@ -1,6 +1,6 @@
 /** Screens, tunes, checks and ranks candidates. Deterministic: same input, same answer. */
 import * as M from './model.ts'; import * as G from './gates.ts'; import { evaluate, chain, isRun, type Solve } from './evaluate.ts'; import { band, type Band } from './bands.ts'; import { GROUNDS } from './data.ts'; import { swr } from './line.ts'; import { db, undb } from './units.ts'; import type { NecResult, Z, GainPoint } from './nec-output.ts';
-import { generate, buildModel, MATCHED, TRANSFORMER, groundOf, mineCandidate, fallsOn, penned, lineDist, POWER_GAP, type Candidate, type Input, type Rejection, type Weights, type Move } from './candidates.ts';
+import { generate, buildModel, atHeight, MATCHED, TRANSFORMER, groundOf, mineCandidate, fallsOn, penned, lineDist, POWER_GAP, type Candidate, type Input, type Rejection, type Weights, type Move } from './candidates.ts';
 export type Match = 'direct' | 'tuner' | 'hard' | 'no';
 export type BandResult = {
   band: Band; covered: boolean; match: Match; z: Z; zStation: Z; swr: number; lossDb: number; /** Loss in each length of line, antenna end first. */ parts: number[]; /** Highest RMS voltage on each, for 1 W. */ volts: number[];
@@ -13,7 +13,7 @@ export type Score = { coverage: number; performance: number; simplicity: number;
 export type Pick = Assessed & { score: Score; titles: string[]; why: string[]; tradeoffs: string[] };
 export type Plan = { picks: Pick[]; /** The antenna already up, checked the same way but never ranked. */
   mine: Assessed | null; /** fits: it works here but ranked lower. */
-  others: (Rejection & { fits: boolean })[]; notices: string[]; moves: Move[]; simulations: number; considered: number };
+  others: (Rejection & { fits: boolean })[]; notices: string[]; moves: Move[]; simulations: number; considered: number; /** One antenna followed by name from another plan, checked like a pick even if it is not one. */ kept: Assessed | null };
 export const LIMITS = { directSwr: 2, internalSwr: 3, wideSwr: 10, hardSwr: 100, maxLossDb: 3, fullScaleDb: 8, picks: 6 };
 export const CRITERIA: { id: keyof Weights; label: string; help: string }[] = [
   { id: 'coverage', label: 'Band coverage', help: 'Share of your bands it works on. Your main band counts double.' },
@@ -39,12 +39,21 @@ function judge(c: Candidate, i: Input, b: Band, r: NecResult): BandResult {
   const z = r.points[0].z, m = measures(r, i.bearing), s = chain(z, b.f, c.sections), v = swr(s.zIn), match = matchOf(v, s.lossDb, c.needsWideTuner ? 'wide' : i.tuner, s.zIn);
   return { band: b, covered: match !== 'no', match, z, zStation: s.zIn, swr: v, lossDb: s.lossDb, parts: s.parts, volts: s.volts, ...m, net: goalGain(m, i) - s.lossDb };
 }
+/** A guess that could be wrong, by how much, and what that does. rise: height of every support; wire: length of every wire. */
+export type Nudge = { id: string; about: 'height' | 'wire' | 'soil'; label: string; rise?: number; wire?: number; ground?: string };
+export const CASES: Nudge[] = [
+  { id: 'low', about: 'height', label: 'Supports 10% lower', rise: 0.9 }, { id: 'high', about: 'height', label: 'Supports 10% higher', rise: 1.1 },
+  { id: 'short', about: 'wire', label: 'Wire 2% shorter', wire: 0.98 }, { id: 'long', about: 'wire', label: 'Wire 2% longer', wire: 1.02 },
+  { id: 'poor', about: 'soil', label: 'Very poor soil', ground: 'veryPoor' }, { id: 'rich', about: 'soil', label: 'Very good soil', ground: 'veryGood' },
+];
+/** bands follows the picks and their bands in order. Null: too low to model in that case. */
+export type Stress = { planned: string[]; cases: (Nudge & { order: string[]; bands: (BandResult | null)[][] })[] };
 export type Progress = (p: { stage: string; done: number; total: number }) => void;
 export class Cancelled extends Error {}
 /** Nothing more can be simulated: stopped by the user, or the solver never loaded. A single failed simulation is not fatal. */
 const fatal = (e: unknown) => e instanceof Cancelled || (e as Error)?.name === 'SolverUnavailable';
 export class Planner {
-  simulations = 0; private cache = new Map<string, NecResult>(); private assessed: Assessed[] = []; private rejected: Rejection[] = []; private moves: Move[] = []; private raw: Solve; private input!: Input; private stop = false; private mine: Assessed | null = null; private mineError = ''; /** Random wires that work on none of the bands. */ private dud: string[] = []; private lanes: number; private going = new Map<string, Promise<NecResult>>();
+  simulations = 0; private cache = new Map<string, NecResult>(); private assessed: Assessed[] = []; private rejected: Rejection[] = []; private moves: Move[] = []; private raw: Solve; private input!: Input; private stop = false; private mine: Assessed | null = null; private mineError = ''; private keep = ''; private weights!: Weights; /** Random wires that work on none of the bands. */ private dud: string[] = []; private lanes: number; private going = new Map<string, Promise<NecResult>>();
   /** lanes is how many simulations the solver can run at once. The answer does not depend on it. */
   constructor(solve: Solve, lanes = 1) { this.raw = solve; this.lanes = lanes; }
   cancel() { this.stop = true; }
@@ -93,8 +102,8 @@ export class Planner {
     }
     return best;
   }
-  async run(i: Input, progress: Progress = () => {}): Promise<Plan> {
-    this.input = i; this.stop = false; this.simulations = 0; const g = generate(i); this.rejected = g.rejected; this.moves = g.moves; this.assessed = [];
+  async run(i: Input, progress: Progress = () => {}, keep = ''): Promise<Plan> {
+    this.input = i; this.keep = keep; this.stop = false; this.simulations = 0; const g = generate(i); this.rejected = g.rejected; this.moves = g.moves; this.assessed = [];
     const bands = i.bands.map(band);
     let done = 0;
     const tried = await this.each(g.candidates, async (first): Promise<Assessed | Rejection> => {
@@ -134,17 +143,18 @@ export class Planner {
   }
   /** Re-ranks without repeating finished work, so weights can change freely. */
   async rank(w: Weights, progress: Progress = () => {}): Promise<Plan> {
-    this.stop = false; let top: (Assessed & { score: Score })[] = [];
+    this.stop = false; this.weights = w; let top: (Assessed & { score: Score })[] = [];
     for (let round = 0; round < 6; round++) {
       top = choose(this.live(), this.input, w); const todo = top.filter(a => !a.refined); if (!todo.length) break;
       let n = 0; progress({ stage: `Checking the best ${todo.length > 1 ? todo.length : 'one'}`, done: 0, total: todo.length }); await this.each(todo, async t => { await this.refine(this.assessed.find(a => a.c === t.c)!); progress({ stage: `Checked ${t.c.name}`, done: ++n, total: todo.length }); });
     }
+    const same = this.keep ? this.live().find(a => a.c.name === this.keep) : undefined; if (same && !same.refined) { progress({ stage: `Checking ${same.c.name}`, done: 0, total: 1 }); await this.refine(same); }
     const picks = explain(top.filter(t => t.refined), this.input), ids = new Set(picks.map(p => p.c));
     const duds = this.rejected.filter(r => this.dud.includes(r.name)), others = [...this.rejected.filter(r => !duds.includes(r)), ...(duds.length > 2 ? [{ name: `Random wires: ${duds.length} other combinations`, reason: `As hung here, none gives a match your radio can use on any of your bands. The closest: ${duds[0].name}. ${duds[0].reason}` }] : duds), ...this.assessed.filter(a => a.failed).map(a => ({ name: a.c.name, reason: a.failed! + '.' }))].map(o => ({ ...o, fits: false })), named = new Set([...picks.map(p => p.c.name)]);
     const ranked = score(this.live(), this.input, w), wires = ranked.filter(a => a.c.kind === 'random' && !ids.has(a.c));
     if (wires.length > 2) { const a = wires[0]; others.push({ name: `Random wires: ${wires.length} other combinations`, reason: `The best of them is the ${a.c.name}. ${lowerReason(a, picks, w, this.input)}`, fits: true }); for (const q of wires) named.add(q.c.name); }
     for (const a of ranked) if (!ids.has(a.c) && !named.has(a.c.name)) { named.add(a.c.name); others.push({ name: a.c.name, reason: lowerReason(a, picks, w, this.input), fits: true }); }
-    return { picks, mine: this.mine, others: others.filter((o, k) => others.findIndex(q => q.name === o.name) === k), notices: [...notices(picks, this.input), ...this.mineNotices(picks)], moves: this.moves, simulations: this.simulations, considered: this.assessed.length + this.rejected.length };
+    return { picks, mine: this.mine, others: others.filter((o, k) => others.findIndex(q => q.name === o.name) === k), notices: [...notices(picks, this.input), ...this.mineNotices(picks)], moves: this.moves, simulations: this.simulations, considered: this.assessed.length + this.rejected.length, kept: same && !same.failed ? same : null };
   }
   private mineNotices(picks: Pick[]): string[] {
     if (this.mineError) return [`Your antenna could not be simulated: ${this.mineError}. Nothing was estimated in its place.`]; const a = this.mine; if (!a || !picks.length) return [];
@@ -152,13 +162,30 @@ export class Planner {
     const best = picks.filter(p => on(p, m.id)).sort((p, q) => on(q, m.id)!.net - on(p, m.id)!.net)[0], d = best ? on(best, m.id)!.net - mine.net : -99;
     return [d < 1 ? `On ${m.label}, nothing listed here beats ${a.c.name} by even 1 dB. What you have is hard to improve on there.` : `On ${m.label}, the ${best.c.name} is ${d.toFixed(1)} dB stronger than ${a.c.name}.`];
   }
+  /** Re-solves the listed antennas with each guess nudged, and sees whether the order holds. Nothing is re-tuned: this is what happens if the wire goes up as planned and the guess was wrong. */
+  async stress(picks: Assessed[], progress: Progress = () => {}): Promise<Stress> {
+    this.stop = false; const i = this.input, w = this.weights, all = this.live(), best = (l: Assessed[], id: string) => Math.max(...l.map(a => on(a, id)?.net ?? -99)), frame: Frame = { wire: Math.max(...all.map(a => a.c.wireFt), 1), above: new Map(i.bands.map(id => [id, best(all, id) - best(picks, id)])) };
+    const jobs = CASES.flatMap(k => picks.flatMap((a, p) => a.bands.map((r, b) => ({ k, a, p, r, b })))), total = jobs.length; let done = 0;
+    const nudged = await this.each(jobs, async ({ k, a, r }): Promise<BandResult | null> => {
+      const c = atHeight(a.c, k.rise ?? 1, a.length), length = a.length * (k.wire ?? 1), long: Candidate = k.wire && c.fan ? { ...c, fan: c.fan.map(d => ({ ...d, length: d.length * k.wire! })) } : c, ground = k.ground ? GROUNDS[k.ground] : groundOf(i), model = buildModel(long, r.band.f, M.NORMAL, length);
+      progress({ stage: `Trying: ${k.label.toLowerCase()}`, done: ++done, total }); if (r.status === 'fail') return r; if (!G.geometryChecks(model, r.band.f, groundOf(i)).every(q => q.ok)) return null;
+      // The step from the planned model is added to the fully checked value, so a coarser mesh does not look like a change.
+      const solve = (m: M.Model, g: typeof ground) => this.solve(M.deck(m, { ground: g, freqs: { start: r.band.f }, pattern: M.UPPER })), base = judge(a.c, i, r.band, await solve(buildModel(a.c, r.band.f, M.NORMAL, a.length), groundOf(i))), v = judge(long, i, r.band, await solve(model, ground)); return { ...v, net: r.net + v.net - base.net };
+    });
+    const at = (k: number, p: number) => { const start = jobs.findIndex(j => j.k === CASES[k] && j.p === p); return nudged.slice(start, start + picks[p].bands.length); };
+    const order = (l: Assessed[]) => score(l, i, w, frame).map(a => a.c.name), planned = order(picks);
+    return { planned, cases: CASES.map((k, n) => { const bands = picks.map((_, p) => at(n, p)), list = picks.map((a, p) => ({ ...a, bands: bands[p].filter(b => b !== null) })); return { ...k, order: order(list), bands }; }) };
+  }
   private live() { return this.assessed.filter(a => !a.failed); }
 }
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const weightOf = (i: Input, b: Band) => (b.id === i.mainBand ? 2 : 1);
-export function score(list: Assessed[], i: Input, w: Weights): (Assessed & { score: Score })[] {
+/** What a smaller list is measured against, so its scores mean the same as in the full one. */
+type Frame = { wire: number; /** dB by which the best signal on a band lies above the best in the smaller list. */ above: Map<string, number> };
+export function score(list: Assessed[], i: Input, w: Weights, frame?: Frame): (Assessed & { score: Score })[] {
   const top = new Map<string, number>(); for (const a of list) for (const r of a.bands) if (r.covered) top.set(r.band.id, Math.max(top.get(r.band.id) ?? -99, r.net));
-  const wire = Math.max(...list.map(a => a.c.wireFt), 1), total = i.bands.reduce((s, id) => s + weightOf(i, band(id)), 0), sum = Object.values(w).reduce((a, b) => a + b, 0) || 1;
+  if (frame) for (const [id, d] of frame.above) if (top.has(id)) top.set(id, top.get(id)! + d);
+  const wire = frame?.wire ?? Math.max(...list.map(a => a.c.wireFt), 1), total = i.bands.reduce((s, id) => s + weightOf(i, band(id)), 0), sum = Object.values(w).reduce((a, b) => a + b, 0) || 1;
   return list.map(a => {
     const on = a.bands.filter(r => r.covered), ws = on.reduce((s, r) => s + weightOf(i, r.band), 0);
     const s = { coverage: on.reduce((t, r) => t + weightOf(i, r.band) * (r.match === 'hard' ? 0.6 : 1), 0) / total, performance: on.reduce((t, r) => t + weightOf(i, r.band) * Math.max(0, 1 - (top.get(r.band.id)! - r.net) / LIMITS.fullScaleDb), 0) / (ws || 1),
